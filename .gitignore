@@ -1,0 +1,65 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Python cache and compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Test and coverage artifacts
+.tests_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+tests/
+test_*.py
+*_test.py
+run_chatbot_tests.py
+
+# Development-only helpers and training data
+diagnostic_chatbot.py
+plc_simulator.py
+data/training_dataset.csv
+models/
+
+# Type checker / linter caches
+.mypy_cache/
+.ruff_cache/
+.pyre/
+
+# Logs and runtime files
+*.log
+app/core/logs/*.log
+
+# Local databases and temp files
+*.sqlite
+*.sqlite3
+*.db
+*.tmp
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# Markdown documents kept local only
+*.md
+
+# IDE/editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db

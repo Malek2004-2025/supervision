@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arrêts Planifiés — RG250 · Délice</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy:      #0d1f3c;
+    --navy-md:   #162d54;
+    --navy-lt:   #1e3d6e;
+    --blue:      #1565c0;
+    --blue-md:   #1976d2;
+    --blue-lt:   #e8f0fb;
+    --red:       #c62828;
+    --red-lt:    #ffebee;
+    --gold:      #f9a825;
+    --gold-lt:   #fff8e1;
+    --green:     #2e7d32;
+    --green-lt:  #e8f5e9;
+    --bg:        #f4f6fb;
+    --white:     #ffffff;
+    --border:    #dde3ee;
+    --text:      #0d1f3c;
+    --muted:     #607d9f;
+    --sans:      'DM Sans', sans-serif;
+    --display:   'Syne', sans-serif;
+    --mono:      'DM Mono', monospace;
+    --r:         12px;
+    --r-lg:      18px;
+    --shadow:    0 1px 4px rgba(13,31,60,.08), 0 2px 12px rgba(13,31,60,.06);
+    --shadow-lg: 0 4px 24px rgba(13,31,60,.13);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--navy);
+    padding: 0 2.5rem;
+    height: 68px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 20;
+  }
+
+  .logo-area {
+    display: flex; align-items: center; gap: 1rem;
+  }
+
+  .logo-img-wrap {
+    background: white;
+    border-radius: 10px;
+    padding: 5px 10px;
+    display: flex; align-items: center; justify-content: center;
+    height: 42px;
+  }
+
+  .logo-img-wrap img {
+    height: 40px; width: auto;
+    display: block;
+  }
+
+  .logo-divider {
+    width: 1px; height: 28px;
+    background: rgba(255,255,255,.18);
+  }
+
+  .logo-text {
+    font-family: var(--display);
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: white;
+    letter-spacing: 0.01em;
+  }
+
+  .logo-sub {
+    font-size: 0.68rem;
+    color: rgba(255,255,255,.5);
+    font-weight: 400;
+    margin-top: 2px;
+    letter-spacing: 0.03em;
+  }
+
+  .header-right {
+    display: flex; align-items: center; gap: 1.2rem;
+  }
+
+  .live-badge {
+    display: flex; align-items: center; gap: 0.5rem;
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 50px;
+    padding: 0.35rem 1rem;
+  }
+
+  .live-dot {
+    width: 6px; height: 6px;
+    background: #4caf50;
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(0.8)} }
+
+  #live-clock {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: rgba(255,255,255,.8);
+    font-weight: 500;
+    letter-spacing: 0.04em;
+  }
+
+  /* ── Breadcrumb ── */
+  .breadcrumb {
+    max-width: 1180px; margin: 0 auto;
+    padding: 1rem 2rem 0;
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 0.73rem; color: var(--muted);
+  }
+
+  .breadcrumb span { color: var(--muted); }
+  .breadcrumb .sep { opacity: .5; }
+  .breadcrumb .current { color: var(--navy); font-weight: 500; }
+
+  /* ── KPI Row ── */
+  .kpi-row {
+    max-width: 1180px; margin: 0 auto;
+    padding: 1.2rem 2rem;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
+  }
+
+  .kpi {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    padding: 1.2rem 1.4rem;
+    box-shadow: var(--shadow);
+    display: flex; align-items: center; gap: 1rem;
+    position: relative; overflow: hidden;
+  }
+
+  .kpi::before {
+    content: '';
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 4px;
+    background: var(--navy);
+    border-radius: 4px 0 0 4px;
+  }
+
+  .kpi.kpi-warn::before { background: var(--gold); }
+  .kpi.kpi-ok::before   { background: var(--green); }
+
+  .kpi-icon {
+    width: 42px; height: 42px; flex-shrink: 0;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+
+  .kpi-icon.navy  { background: var(--blue-lt); }
+  .kpi-icon.warn  { background: var(--gold-lt); }
+  .kpi-icon.ok    { background: var(--green-lt); }
+
+  .kpi-label {
+    font-size: 0.67rem; font-weight: 500; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+
+  .kpi-val {
+    font-family: var(--display);
+    font-size: 1.65rem; font-weight: 700;
+    color: var(--navy); line-height: 1;
+    margin-top: 0.2rem;
+  }
+
+  .kpi-sub { font-size: 0.7rem; color: var(--muted); margin-top: 3px; }
+
+  /* ── Layout ── */
+  main {
+    max-width: 1180px; margin: 0 auto;
+    padding: 0 2rem 3rem;
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    gap: 1.5rem; align-items: start;
+  }
+
+  /* ── Card ── */
+  .card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .card-head {
+    padding: 1.2rem 1.6rem;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 0.85rem;
+    background: linear-gradient(180deg, #fafbfd 0%, var(--white) 100%);
+  }
+
+  .card-head-icon {
+    width: 34px; height: 34px;
+    background: var(--navy);
+    border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+    color: white;
+    flex-shrink: 0;
+  }
+
+  .card-title {
+    font-family: var(--display);
+    font-size: 0.9rem; font-weight: 700;
+    color: var(--navy);
+  }
+
+  .card-subtitle { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+  .card-body { padding: 1.6rem; }
+
+  /* ── Form ── */
+  .form-stack { display: flex; flex-direction: column; gap: 1.1rem; }
+
+  .field label {
+    display: block;
+    font-size: 0.74rem; font-weight: 500;
+    color: var(--navy);
+    margin-bottom: 0.4rem;
+    letter-spacing: 0.02em;
+  }
+
+  .field input,
+  .field select,
+  .field textarea {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 0.875rem;
+    padding: 0.65rem 0.95rem;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s, background .15s;
+    appearance: none;
+  }
+
+  .field input:focus,
+  .field select:focus,
+  .field textarea:focus {
+    border-color: var(--blue-md);
+    background: var(--white);
+    box-shadow: 0 0 0 3px rgba(21,101,192,.1);
+  }
+
+  .field input::placeholder,
+  .field textarea::placeholder { color: #b0bec5; }
+  .field textarea { resize: vertical; min-height: 76px; line-height: 1.55; }
+
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+
+  /* Duration chip */
+  .dur-chip {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    background: var(--blue-lt);
+    color: var(--blue);
+    border: 1px solid #c5d8f6;
+    border-radius: 7px;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.76rem; font-weight: 500;
+    font-family: var(--mono);
+  }
+
+  .dur-chip.hidden { display: none; }
+  .dur-chip.error  { background: var(--red-lt); color: var(--red); border-color: #ffcdd2; }
+
+  /* Section divider */
+  .section-label {
+    font-size: 0.67rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--muted);
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 0.2rem;
+  }
+
+  /* Submit */
+  .btn-submit {
+    width: 100%; padding: 0.82rem;
+    background: var(--navy);
+    color: white; border: none; border-radius: 10px;
+    font-family: var(--display);
+    font-size: 0.9rem; font-weight: 700;
+    cursor: pointer; letter-spacing: 0.02em;
+    transition: background .15s, transform .1s, box-shadow .15s;
+    box-shadow: 0 3px 12px rgba(13,31,60,.25);
+    margin-top: 0.4rem;
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  }
+
+  .btn-submit:hover    { background: var(--navy-lt); box-shadow: 0 4px 16px rgba(13,31,60,.3); }
+  .btn-submit:active   { transform: scale(0.99); }
+  .btn-submit:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed; bottom: 1.8rem; right: 1.8rem;
+    padding: 0.8rem 1.2rem; border-radius: 11px;
+    font-size: 0.82rem; font-weight: 500;
+    opacity: 0; transform: translateY(12px);
+    transition: all .28s cubic-bezier(.34,1.56,.64,1);
+    pointer-events: none; z-index: 999;
+    display: flex; align-items: center; gap: 0.6rem;
+    box-shadow: var(--shadow-lg);
+    max-width: 320px;
+  }
+
+  #toast.show    { opacity: 1; transform: translateY(0); }
+  #toast.success { background: var(--white); color: var(--green); border: 1px solid #c8e6c9; }
+  #toast.error   { background: var(--white); color: var(--red);   border: 1px solid #ffcdd2; }
+
+  .toast-icon {
+    width: 24px; height: 24px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; flex-shrink: 0;
+  }
+
+  #toast.success .toast-icon { background: var(--green-lt); }
+  #toast.error   .toast-icon { background: var(--red-lt); }
+
+  /* ── History ── */
+  .history-scroll { max-height: 560px; overflow-y: auto; }
+  .history-scroll::-webkit-scrollbar { width: 4px; }
+  .history-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .htable { width: 100%; border-collapse: collapse; }
+
+  .htable th {
+    font-size: 0.66rem; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    padding: 0.7rem 1.2rem; text-align: left;
+    border-bottom: 1px solid var(--border);
+    background: #fafbfd;
+    position: sticky; top: 0;
+    font-family: var(--display);
+  }
+
+  .htable td {
+    padding: 0.82rem 1.2rem;
+    font-size: 0.82rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  .htable tr:last-child td { border-bottom: none; }
+  .htable tbody tr { transition: background .1s; }
+  .htable tbody tr:hover td { background: var(--blue-lt); }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    padding: 0.22rem 0.7rem; border-radius: 20px;
+    font-size: 0.68rem; font-weight: 600;
+    letter-spacing: 0.02em; white-space: nowrap;
+    font-family: var(--display);
+  }
+
+  .b-cip         { background: #e3f2fd; color: #1565c0; }
+  .b-maintenance { background: var(--gold-lt); color: #e65100; }
+  .b-format      { background: var(--green-lt); color: #1b5e20; }
+  .b-autre       { background: #eceff1; color: #546e7a; }
+
+  .mono-sm { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); }
+  .op-name { font-weight: 500; color: var(--navy); }
+
+  .empty-state {
+    padding: 3.5rem 1rem; text-align: center;
+    color: var(--muted); font-size: 0.83rem;
+  }
+
+  .empty-icon {
+    width: 48px; height: 48px;
+    background: var(--blue-lt);
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; margin: 0 auto 0.8rem;
+    opacity: .7;
+  }
+
+  /* Tag badge in form header */
+  .machine-tag {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    background: var(--blue-lt); color: var(--blue);
+    border: 1px solid #c5d8f6; border-radius: 6px;
+    padding: 0.2rem 0.6rem;
+    font-size: 0.7rem; font-weight: 600;
+    font-family: var(--mono);
+    margin-left: auto;
+  }
+
+  /* Animated entry */
+  @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:none} }
+  .kpi { animation: fadeUp .4s ease both; }
+  .kpi:nth-child(2) { animation-delay: .07s; }
+  .kpi:nth-child(3) { animation-delay: .14s; }
+  .card { animation: fadeUp .35s ease both; animation-delay: .1s; }
+
+  @media (max-width: 960px) {
+    main { grid-template-columns: 1fr; }
+    .kpi-row { grid-template-columns: 1fr 1fr; }
+    .kpi:last-child { grid-column: 1/-1; }
+    .field-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-area">
+    <div class="logo-img-wrap">
+      <img src="/static/delice.png" alt="Délice" onerror="this.style.display='none';this.parentNode.innerHTML='<span style=\'font-family:Syne;font-weight:800;color:#0d1f3c;font-size:1rem\'>délice</span>'">
+    </div>
+    <div class="logo-divider"></div>
+    <div>
+      <div class="logo-text">Supervision RG250</div>
+      <div class="logo-sub">Galdi — Ligne Lait Fermenté</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      <span id="live-clock">--:--:--</span>
+    </div>
+  </div>
+</header>
+
+<div class="breadcrumb">
+  <span>Supervision</span>
+  <span class="sep">›</span>
+  <span>RG250</span>
+  <span class="sep">›</span>
+  <span class="current">Arrêts planifiés</span>
+</div>
+
+<div class="kpi-row">
+  <div class="kpi">
+    <div class="kpi-icon navy">📅</div>
+    <div>
+      <div class="kpi-label">Arrêts aujourd'hui</div>
+      <div class="kpi-val" id="stat-count">—</div>
+      <div class="kpi-sub">déclarés</div>
+    </div>
+  </div>
+  <div class="kpi kpi-warn">
+    <div class="kpi-icon warn">⏱</div>
+    <div>
+      <div class="kpi-label">Durée totale</div>
+      <div class="kpi-val" id="stat-duration">—</div>
+      <div class="kpi-sub">minutes hors TRS</div>
+    </div>
+  </div>
+  <div class="kpi kpi-ok">
+    <div class="kpi-icon ok">🕐</div>
+    <div>
+      <div class="kpi-label">Dernier arrêt</div>
+      <div class="kpi-val" id="stat-last" style="font-size:1.1rem;margin-top:2px">—</div>
+      <div class="kpi-sub" id="stat-last-type">—</div>
+    </div>
+  </div>
+</div>
+
+<main>
+
+  <!-- Formulaire -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-head-icon">📋</div>
+      <div>
+        <div class="card-title">Déclarer un arrêt planifié</div>
+        <div class="card-subtitle">Période exclue du calcul TRS</div>
+      </div>
+      <div class="machine-tag">RG250</div>
+    </div>
+    <div class="card-body">
+      <div class="form-stack">
+
+        <div>
+          <div class="section-label">Type &amp; Période</div>
+        </div>
+
+        <div class="field">
+          <label>Type d'arrêt</label>
+          <select id="type_arret">
+            <option value="">Sélectionner un type…</option>
+            <option value="CIP">CIP — Nettoyage en place</option>
+            <option value="Maintenance">Maintenance préventive</option>
+            <option value="Changement format">Changement de format / produit</option>
+            <option value="Autre">Autre</option>
+          </select>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label>Début</label>
+            <input type="datetime-local" id="debut_arret">
+          </div>
+          <div class="field">
+            <label>Fin</label>
+            <input type="datetime-local" id="fin_arret">
+          </div>
+        </div>
+
+        <div class="dur-chip hidden" id="dur-chip">
+          <span>⏱</span><span id="dur-text"></span>
+        </div>
+
+        <div>
+          <div class="section-label">Responsable</div>
+        </div>
+
+        <div class="field">
+          <label>Opérateur</label>
+          <input type="text" id="operateur" placeholder="Nom ou matricule">
+        </div>
+
+        <div class="field">
+          <label>Commentaire <span style="color:var(--muted);font-weight:400">(optionnel)</span></label>
+          <textarea id="commentaire" placeholder="Cause, observations…"></textarea>
+        </div>
+
+        <button class="btn-submit" id="btn-submit" onclick="submitArret()">
+          <span>Enregistrer l'arrêt</span>
+          <span style="font-size:16px">→</span>
+        </button>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Historique -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-head-icon">🕐</div>
+      <div>
+        <div class="card-title">Historique des arrêts</div>
+        <div class="card-subtitle">20 derniers enregistrements</div>
+      </div>
+    </div>
+    <div class="history-scroll">
+      <table class="htable">
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Début</th>
+            <th>Durée</th>
+            <th>Opérateur</th>
+          </tr>
+        </thead>
+        <tbody id="history-body">
+          <tr><td colspan="4">
+            <div class="empty-state">
+              <div class="empty-icon">⏳</div>
+              Chargement en cours…
+            </div>
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<div id="toast">
+  <div class="toast-icon" id="toast-icon"></div>
+  <span id="toast-msg"></span>
+</div>
+
+<script>
+  function updateClock() {
+    document.getElementById('live-clock').textContent =
+      new Date().toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  function toLocalISO(d) {
+    const p = n => String(n).padStart(2,'0');
+    return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  document.getElementById('debut_arret').value = toLocalISO(new Date());
+
+  function updateDuration() {
+    const d = document.getElementById('debut_arret').value;
+    const f = document.getElementById('fin_arret').value;
+    const chip = document.getElementById('dur-chip');
+    const txt  = document.getElementById('dur-text');
+    if (!d || !f) { chip.className = 'dur-chip hidden'; return; }
+    const diff = (new Date(f) - new Date(d)) / 60000;
+    if (diff <= 0) {
+      chip.className = 'dur-chip error';
+      txt.textContent = 'Fin avant le début';
+      return;
+    }
+    const h = Math.floor(diff / 60), m = Math.round(diff % 60);
+    chip.className = 'dur-chip';
+    txt.textContent = `Durée : ${h > 0 ? h + 'h ' : ''}${m} min`;
+  }
+
+  document.getElementById('debut_arret').addEventListener('change', updateDuration);
+  document.getElementById('fin_arret').addEventListener('change', updateDuration);
+
+  function showToast(msg, type = 'success') {
+    document.getElementById('toast-msg').textContent = msg;
+    document.getElementById('toast-icon').textContent = type === 'success' ? '✓' : '✕';
+    const t = document.getElementById('toast');
+    t.className = `show ${type}`;
+    setTimeout(() => { t.className = ''; }, 3800);
+  }
+
+  function badge(type) {
+    const map = {
+      'CIP': 'b-cip',
+      'Maintenance': 'b-maintenance',
+      'Changement format': 'b-format'
+    };
+    return `<span class="badge ${map[type] || 'b-autre'}">${type}</span>`;
+  }
+
+  function formatDuree(min) {
+    if (min >= 60) {
+      const h = Math.floor(min / 60);
+      const m = Math.round(min % 60);
+      return `${h}h${String(m).padStart(2,'0')}`;
+    }
+    return `${Math.round(min)} min`;
+  }
+
+  async function loadHistory() {
+    try {
+      const rows = await fetch('/api/arrets?limit=20').then(r => r.json());
+      const tbody = document.getElementById('history-body');
+
+      const today = new Date().toDateString();
+      const todayRows = rows.filter(r => new Date(r.debut_arret).toDateString() === today);
+      const totalMin  = todayRows.reduce((s, r) => s + r.duree_minutes, 0);
+
+      document.getElementById('stat-count').textContent = todayRows.length;
+      document.getElementById('stat-duration').textContent = Math.round(totalMin);
+
+      if (rows.length) {
+        const last = rows[0];
+        document.getElementById('stat-last').textContent =
+          new Date(last.debut_arret).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
+        document.getElementById('stat-last-type').textContent = last.type_arret;
+      } else {
+        document.getElementById('stat-count').textContent = '0';
+        document.getElementById('stat-duration').textContent = '0';
+      }
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><div class="empty-icon">📋</div>Aucun arrêt enregistré</div></td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const debut = new Date(r.debut_arret).toLocaleString('fr-FR', {
+          day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+        });
+        return `<tr>
+          <td>${badge(r.type_arret)}</td>
+          <td><span class="mono-sm">${debut}</span></td>
+          <td><span class="mono-sm">${formatDuree(r.duree_minutes)}</span></td>
+          <td><span class="op-name">${r.operateur}</span></td>
+        </tr>`;
+      }).join('');
+    } catch {
+      document.getElementById('history-body').innerHTML =
+        `<tr><td colspan="4"><div class="empty-state"><div class="empty-icon" style="background:var(--red-lt)">⚠</div>Erreur de connexion au serveur</div></td></tr>`;
+    }
+  }
+
+  loadHistory();
+  setInterval(loadHistory, 30000);
+
+  async function submitArret() {
+    const type        = document.getElementById('type_arret').value;
+    const debut       = document.getElementById('debut_arret').value;
+    const fin         = document.getElementById('fin_arret').value;
+    const operateur   = document.getElementById('operateur').value.trim();
+    const commentaire = document.getElementById('commentaire').value.trim();
+
+    if (!type || !debut || !fin || !operateur) {
+      showToast('Veuillez remplir tous les champs obligatoires.', 'error');
+      return;
+    }
+    if (new Date(fin) <= new Date(debut)) {
+      showToast('La fin doit être après le début.', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btn-submit');
+    btn.disabled = true;
+    btn.innerHTML = '<span>Envoi en cours…</span>';
+
+    try {
+      const res = await fetch('/api/arrets', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          type_arret:   type,
+          debut_arret:  new Date(debut).toISOString(),
+          fin_arret:    new Date(fin).toISOString(),
+          operateur,
+          commentaire:  commentaire || null
+        })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        showToast(`Arrêt enregistré — ${data.duree_minutes} min`, 'success');
+        document.getElementById('type_arret').value    = '';
+        document.getElementById('fin_arret').value     = '';
+        document.getElementById('operateur').value     = '';
+        document.getElementById('commentaire').value   = '';
+        document.getElementById('debut_arret').value   = toLocalISO(new Date());
+        document.getElementById('dur-chip').className  = 'dur-chip hidden';
+        loadHistory();
+      } else {
+        const err = await res.json();
+        showToast(`Erreur : ${err.detail}`, 'error');
+      }
+    } catch {
+      showToast('Erreur réseau — vérifier le serveur.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<span>Enregistrer l\'arrêt</span><span style="font-size:16px">→</span>';
+    }
+  }
+</script>
+</body>
+</html>

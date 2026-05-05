@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Validation Panne Prédite</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet"/>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #f5f3ef;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 40px 20px 60px;
+      font-family: 'DM Sans', sans-serif;
+      color: #1a1a1a;
+    }
+
+    .wrap {
+      width: 460px;
+      animation: fadeIn 0.6s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .top-label {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #999;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 32px;
+      font-weight: 400;
+      color: #1a1a1a;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #aaa;
+      margin-bottom: 28px;
+    }
+    .subtitle strong { color: #555; font-weight: 500; }
+
+    /* ── CARD ───────────────────────────────── */
+    .card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 28px 32px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.04), 0 12px 40px rgba(0,0,0,0.07);
+      margin-bottom: 16px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #bbb;
+      margin-bottom: 14px;
+    }
+
+    /* ── PANNE BOX ──────────────────────────── */
+    .panne-box {
+      background: linear-gradient(135deg, #1a1a1a, #2e2e2e);
+      border-radius: 14px;
+      padding: 20px 22px;
+      color: #fff;
+      margin-bottom: 24px;
+    }
+    .panne-box-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,.45);
+      margin-bottom: 6px;
+    }
+    .panne-box-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.25rem;
+      font-weight: 400;
+      margin-bottom: 8px;
+      line-height: 1.3;
+    }
+    .panne-box-desc {
+      font-size: 12px;
+      color: rgba(255,255,255,.7);
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+    .chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      background: rgba(255,255,255,.1);
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11px;
+      color: rgba(255,255,255,.8);
+      font-family: 'DM Mono', monospace, sans-serif;
+    }
+    .chip.crit { background: rgba(224,82,82,.25); border-color: rgba(224,82,82,.4); }
+    .chip.warn { background: rgba(240,165,0,.25); border-color: rgba(240,165,0,.4); }
+    .chip.info { background: rgba(74,144,217,.25); border-color: rgba(74,144,217,.4); }
+
+    /* ── RADIO OPTIONS ──────────────────────── */
+    .decision-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    .radio-opt { display: none; }
+    .radio-face {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 16px 10px;
+      border-radius: 14px;
+      border: 1.5px solid #ebebeb;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      background: #fafafa;
+      user-select: none;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .radio-face .icon { font-size: 20px; margin-bottom: 2px; }
+    .radio-face:hover { border-color: #ddd; background: #f5f5f5; }
+    .opt-confirm input:checked + .radio-face { border-color: #3a9e74; background: #f0faf5; color: #3a9e74; }
+    .opt-reject  input:checked + .radio-face { border-color: #e05252; background: #fff5f5; color: #e05252; }
+    .opt-correct input:checked + .radio-face { border-color: #f0a500; background: #fffbf0; color: #c88700; }
+    .opt-manual  input:checked + .radio-face { border-color: #7b61ff; background: #f5f2ff; color: #7b61ff; }
+
+    /* ── CORRECTION FIELD ───────────────────── */
+    .correction-area {
+      display: none;
+      margin-bottom: 20px;
+      animation: fadeIn .25s ease;
+    }
+    .correction-area.visible { display: block; }
+
+    /* ── MANUAL FORM ────────────────────────── */
+    .manual-form {
+      display: none;
+      animation: fadeIn .25s ease;
+    }
+    .manual-form.visible { display: block; }
+
+    /* ── DIVIDER ────────────────────────────── */
+    .divider { height: 1px; background: #f0f0f0; margin: 4px 0 22px; }
+
+    /* ── FIELDS ─────────────────────────────── */
+    .field { margin-bottom: 18px; }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #bbb;
+      margin-bottom: 8px;
+    }
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid #ebebeb;
+      border-radius: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      color: #1a1a1a;
+      background: #fafafa;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus { border-color: #c0c0c0; background: #fff; }
+    .field input::placeholder,
+    .field textarea::placeholder { color: #c0c0c0; }
+    .field textarea { resize: vertical; min-height: 72px; line-height: 1.5; }
+
+    /* select arrow */
+    .select-wrap { position: relative; }
+    .select-wrap::after {
+      content: '▾';
+      position: absolute;
+      right: 14px; top: 50%;
+      transform: translateY(-50%);
+      color: #aaa; font-size: 12px;
+      pointer-events: none;
+    }
+
+    /* ── TECHNICIAN ROW ─────────────────────── */
+    .tech-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      background: #fafafa;
+      border: 1.5px solid #ebebeb;
+      border-radius: 12px;
+      margin-bottom: 22px;
+    }
+    .tech-avatar {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      background: #1a1a1a;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 13px; font-weight: 600;
+      flex-shrink: 0;
+    }
+    .tech-info { flex: 1; }
+    .tech-name  { font-size: 13px; font-weight: 600; color: #1a1a1a; }
+    .tech-role  { font-size: 11px; color: #aaa; }
+
+    /* ── BUTTONS ────────────────────────────── */
+    .btn-row { display: flex; gap: 10px; }
+    .btn {
+      flex: 1;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary {
+      background: #1a1a1a; color: #fff;
+    }
+    .btn-primary:hover { background: #333; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,0,0,.15); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { background: #ccc; cursor: not-allowed; transform: none; box-shadow: none; }
+    .btn-primary.success { background: #3a9e74; }
+    .btn-secondary {
+      flex: none;
+      padding: 14px 20px;
+      background: #f5f5f5;
+      color: #888;
+    }
+    .btn-secondary:hover { background: #ebebeb; color: #555; }
+
+    /* ── SEPARATOR SECTION ───────────────────── */
+    .sep-section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 8px 0 20px;
+    }
+    .sep-section-line { flex: 1; height: 1px; background: #f0f0f0; }
+    .sep-section-text { font-size: 11px; color: #ccc; font-weight: 500; white-space: nowrap; }
+
+    /* ── TOAST ──────────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: 28px; left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #fff;
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 4px 24px rgba(0,0,0,.12);
+      opacity: 0;
+      transition: all 0.35s cubic-bezier(0.16,1,0.3,1);
+      pointer-events: none;
+      z-index: 100;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.success { color: #3a9e74; }
+    .toast.error   { color: #e05252; }
+  </style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="top-label">Supervision RG250</div>
+  <h1>Validation panne</h1>
+  <div class="subtitle">
+    Panne prédite <strong>#<span id="id-val">—</span></strong> — confirmez, rejetez ou corrigez
+  </div>
+
+  <!-- Panne info box -->
+  <div class="card" style="padding-bottom: 0; padding-top: 0; background: transparent; box-shadow: none; margin-bottom: 12px;">
+    <div class="panne-box" id="panne-info-box">
+      <div class="panne-box-label">Panne prédite par le modèle</div>
+      <div class="panne-box-title" id="panne-titre">—</div>
+      <div class="panne-box-desc" id="panne-desc">Chargement des informations…</div>
+      <div class="chips" id="panne-chips"></div>
+    </div>
+  </div>
+
+  <!-- Main card -->
+  <div class="card">
+
+    <!-- Technician -->
+    <div class="section-label">Technicien</div>
+    <div class="tech-row">
+      <div class="tech-avatar" id="tech-avatar">N</div>
+      <div class="tech-info">
+        <div class="tech-name" id="tech-display">Nermine</div>
+        <div class="tech-role">Superviseur RG250</div>
+      </div>
+      <input type="text" id="tech-input" value="Nermine"
+        style="width:130px;padding:8px 12px;border:1.5px solid #ebebeb;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:13px;outline:none;background:#fafafa;"
+        oninput="updateTech(this.value)" placeholder="Votre nom…">
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Decision -->
+    <div class="section-label">Votre décision</div>
+    <div class="decision-grid">
+      <div class="opt-confirm">
+        <input type="radio" name="decision" id="d-confirm" value="confirm" checked onchange="onDecision()"/>
+        <label class="radio-face" for="d-confirm">
+          <span class="icon">✅</span>Confirmer
+        </label>
+      </div>
+      <div class="opt-reject">
+        <input type="radio" name="decision" id="d-reject" value="reject" onchange="onDecision()"/>
+        <label class="radio-face" for="d-reject">
+          <span class="icon">❌</span>Fausse alerte
+        </label>
+      </div>
+      <div class="opt-correct">
+        <input type="radio" name="decision" id="d-correct" value="correct" onchange="onDecision()"/>
+        <label class="radio-face" for="d-correct">
+          <span class="icon">✏️</span>Corriger
+        </label>
+      </div>
+      <div class="opt-manual">
+        <input type="radio" name="decision" id="d-manual" value="manual" onchange="onDecision()"/>
+        <label class="radio-face" for="d-manual">
+          <span class="icon">➕</span>Panne différente
+        </label>
+      </div>
+    </div>
+
+    <!-- Correction area (shown when "Corriger" or "Panne différente") -->
+    <div class="correction-area" id="correction-area">
+      <div class="field">
+        <label>Nom réel de la panne</label>
+        <input type="text" id="panne-reelle" placeholder="Entrez le nom exact…"/>
+      </div>
+      <div class="field">
+        <label>Module concerné</label>
+        <div class="select-wrap">
+          <select id="module-sel">
+            <option value="">Sélectionner…</option>
+            <option value="soudure_sommet">Soudure sommet</option>
+            <option value="soudure_fond">Soudure fond</option>
+            <option value="sterilisation">Stérilisation</option>
+            <option value="dosage">Dosage</option>
+            <option value="convoyeur">Convoyeur</option>
+            <option value="chargement">Chargement cartons</option>
+            <option value="infrastructure">Infrastructure</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Manual panne form (shown when "Panne différente") -->
+    <div class="manual-form" id="manual-form">
+      <div class="sep-section">
+        <div class="sep-section-line"></div>
+        <div class="sep-section-text">Panne non prédite — saisie manuelle</div>
+        <div class="sep-section-line"></div>
+      </div>
+      <div class="field">
+        <label>Date et heure de la panne</label>
+        <input type="datetime-local" id="panne-ts"/>
+      </div>
+      <div class="field">
+        <label>Gravité observée</label>
+        <div class="select-wrap">
+          <select id="gravite-sel">
+            <option value="critical">🔴 Arrêt complet</option>
+            <option value="warning">🟡 Pause automatique</option>
+            <option value="info">🔵 Dérive silencieuse</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notes -->
+    <div class="divider"></div>
+    <div class="field">
+      <label>Observations <span style="font-weight:300;letter-spacing:0;text-transform:none;font-size:11px">(optionnel)</span></label>
+      <textarea id="notes" placeholder="Ce que vous avez vu, ce qui a été fait, durée de l'intervention…"></textarea>
+    </div>
+
+    <!-- Buttons -->
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btn-submit" onclick="envoyer()">
+        Enregistrer la validation
+      </button>
+      <button class="btn btn-secondary" onclick="passer()">Passer</button>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const API_BASE = 'http://localhost:8000';
+  const MACHINE_ID = 'RG250';
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get('id');
+  let currentPrediction = null;
+
+  document.getElementById('id-val').textContent = id || '?';
+
+  function normalizeRow(row) {
+    const severity = String(row.severite || row.niveau || 'warn').toLowerCase();
+    const timestamp = row.timestamp ? String(row.timestamp).replace(' ', 'T').slice(0, 16) : new Date().toISOString().slice(0, 16);
+
+    return {
+      id: row.id,
+      machine_id: row.machine_id || MACHINE_ID,
+      titre: row.panne_cible || row.scenario_nom || `Panne #${row.id}`,
+      desc: row.message || 'Aucun détail disponible.',
+      module: row.module || '—',
+      composant: row.composant || row.module || '—',
+      severite: severity.includes('crit') ? 'crit' : severity.includes('warn') ? 'warn' : 'info',
+      ts: timestamp,
+    };
+  }
+
+  function renderPrediction(panne) {
+    currentPrediction = panne;
+    document.getElementById('id-val').textContent = panne.id || id || '?';
+    document.getElementById('panne-titre').textContent = panne.titre;
+    document.getElementById('panne-desc').textContent = panne.desc;
+
+    const chips = document.getElementById('panne-chips');
+    chips.innerHTML = `
+      <span class="chip">${panne.module}</span>
+      <span class="chip">${panne.composant}</span>
+      <span class="chip ${panne.severite}">${panne.severite === 'crit' ? '🔴 Critique' : panne.severite === 'warn' ? '🟡 Attention' : '🔵 Info'}</span>
+    `;
+
+    document.getElementById('panne-reelle').value = panne.titre;
+    document.getElementById('panne-ts').value = panne.ts;
+  }
+
+  async function loadPrediction() {
+    try {
+      const response = await fetch(`${API_BASE}/supervisor/pending?machine_id=${encodeURIComponent(MACHINE_ID)}`);
+      if (!response.ok) throw new Error('pending fetch failed');
+
+      const rows = await response.json();
+      if (!Array.isArray(rows) || rows.length === 0) throw new Error('no pending rows');
+
+      const wantedId = id ? parseInt(id, 10) : null;
+      const selected = Number.isFinite(wantedId)
+        ? rows.find(row => Number(row.id) === wantedId) || rows[0]
+        : rows[0];
+
+      renderPrediction(normalizeRow(selected));
+    } catch (error) {
+      renderPrediction({
+        id: id || '?',
+        machine_id: MACHINE_ID,
+        titre: `Panne #${id || '?'}`,
+        desc: 'Impossible de charger les alertes en attente depuis le serveur.',
+        module: '—',
+        composant: '—',
+        severite: 'warn',
+        ts: new Date().toISOString().slice(0, 16),
+      });
+      toast('Chargement des alertes indisponible.', 'error');
+    }
+  }
+
+  loadPrediction();
+  setInterval(loadPrediction, 30000);
+
+  function updateTech(v) {
+    const name = v.trim() || '?';
+    document.getElementById('tech-display').textContent = name;
+    document.getElementById('tech-avatar').textContent = name[0].toUpperCase();
+  }
+
+  function onDecision() {
+    const v = document.querySelector('input[name="decision"]:checked').value;
+    const corrArea = document.getElementById('correction-area');
+    const manualForm = document.getElementById('manual-form');
+    corrArea.classList.toggle('visible', v === 'correct' || v === 'manual');
+    manualForm.classList.toggle('visible', v === 'manual');
+  }
+
+  function toast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast ' + type + ' show';
+    setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  function buildBasePayload() {
+    const tech = document.getElementById('tech-input').value.trim();
+    const notes = document.getElementById('notes').value.trim();
+    const panneReelle = document.getElementById('panne-reelle').value.trim();
+    const moduleValue = document.getElementById('module-sel').value || (currentPrediction ? currentPrediction.module : '—');
+    const niveauImpact = document.getElementById('gravite-sel').value;
+    const timestampReel = document.getElementById('panne-ts').value || (currentPrediction ? currentPrediction.ts : '');
+
+    return {
+      tech,
+      notes,
+      panneReelle,
+      moduleValue,
+      niveauImpact,
+      timestampReel,
+    };
+  }
+
+  function envoyer() {
+    const btn = document.getElementById('btn-submit');
+    const decision = document.querySelector('input[name="decision"]:checked').value;
+    const base = buildBasePayload();
+
+    if (!base.tech) {
+      toast('Veuillez entrer le nom du technicien.', 'error');
+      return;
+    }
+
+    if (!currentPrediction && !id) {
+      toast('ID manquant dans l\'URL.', 'error');
+      return;
+    }
+
+    if ((decision === 'correct' || decision === 'manual') && !base.panneReelle) {
+      toast('Veuillez entrer le nom réel de la panne.', 'error');
+      return;
+    }
+
+    const predictionId = currentPrediction?.id ? parseInt(currentPrediction.id, 10) : parseInt(id, 10);
+    const payloads = {
+      confirm: {
+        url: `${API_BASE}/supervisor/confirm`,
+        body: {
+          machine_id: currentPrediction?.machine_id || MACHINE_ID,
+          prediction_id: predictionId,
+          panne_label: currentPrediction?.titre || `Panne #${predictionId}`,
+          module: currentPrediction?.module || '—',
+          niveau_impact: currentPrediction?.severite === 'crit' ? 'critical' : currentPrediction?.severite === 'warn' ? 'warning' : 'info',
+          timestamp_panne: currentPrediction?.ts || base.timestampReel,
+          confirme_par: base.tech,
+          notes: base.notes,
+        },
+      },
+      reject: {
+        url: `${API_BASE}/supervisor/reject`,
+        body: {
+          machine_id: currentPrediction?.machine_id || MACHINE_ID,
+          prediction_id: predictionId,
+          confirme_par: base.tech,
+          notes: base.notes,
+        },
+      },
+      correct: {
+        url: `${API_BASE}/supervisor/confirm`,
+        body: {
+          machine_id: currentPrediction?.machine_id || MACHINE_ID,
+          prediction_id: predictionId,
+          panne_label: base.panneReelle,
+          module: base.moduleValue,
+          niveau_impact: base.niveauImpact,
+          timestamp_panne: base.timestampReel,
+          confirme_par: base.tech,
+          notes: base.notes,
+        },
+      },
+      manual: {
+        url: `${API_BASE}/supervisor/manual`,
+        body: {
+          machine_id: currentPrediction?.machine_id || MACHINE_ID,
+          panne_label: base.panneReelle,
+          module: base.moduleValue,
+          niveau_impact: base.niveauImpact,
+          timestamp_panne: base.timestampReel,
+          confirme_par: base.tech,
+          notes: base.notes,
+        },
+      },
+    };
+
+    const action = payloads[decision];
+    if (!action) {
+      toast('Action inconnue.', 'error');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Envoi en cours…';
+
+    fetch(action.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(action.body),
+    })
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(() => {
+        btn.classList.add('success');
+        btn.textContent = '✓ Enregistré avec succès';
+        const msgs = {
+          confirm: `✅ Panne "${currentPrediction?.titre || 'inconnue'}" confirmée`,
+          reject: '❌ Alerte marquée comme fausse alerte',
+          correct: `✏️ Panne corrigée : "${base.panneReelle}"`,
+          manual: `➕ Panne manuelle enregistrée : "${base.panneReelle}"`,
+        };
+        toast(msgs[decision] || 'Validation enregistrée.', 'success');
+      })
+      .catch(() => {
+        btn.disabled = false;
+        btn.textContent = 'Enregistrer la validation';
+        toast('Erreur de connexion au serveur.', 'error');
+      });
+  }
+
+  function passer() {
+    toast('Alerte passée.', 'success');
+    setTimeout(() => window.close(), 800);
+  }
+</script>
+</body>
+</html>

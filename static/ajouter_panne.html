@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Ajouter une panne</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet"/>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #f5f3ef;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 40px 20px 60px;
+      font-family: 'DM Sans', sans-serif;
+      color: #1a1a1a;
+    }
+
+    .wrap {
+      width: 460px;
+      animation: fadeIn 0.6s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .top-label {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #999;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 32px;
+      font-weight: 400;
+      color: #1a1a1a;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #aaa;
+      margin-bottom: 28px;
+      line-height: 1.5;
+    }
+
+    /* ── CARD ─────────────────────────────── */
+    .card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 28px 32px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.04), 0 12px 40px rgba(0,0,0,0.07);
+      margin-bottom: 16px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #bbb;
+      margin-bottom: 14px;
+    }
+
+    .divider { height: 1px; background: #f0f0f0; margin: 4px 0 22px; }
+
+    /* ── FIELDS ──────────────────────────── */
+    .field { margin-bottom: 18px; }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #bbb;
+      margin-bottom: 8px;
+    }
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid #ebebeb;
+      border-radius: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      color: #1a1a1a;
+      background: #fafafa;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus { border-color: #c0c0c0; background: #fff; }
+    .field input::placeholder,
+    .field textarea::placeholder { color: #c0c0c0; }
+    .field textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+
+    .select-wrap { position: relative; }
+    .select-wrap::after {
+      content: '▾';
+      position: absolute;
+      right: 14px; top: 50%;
+      transform: translateY(-50%);
+      color: #aaa; font-size: 12px;
+      pointer-events: none;
+    }
+
+    /* ── GRAVITÉ OPTIONS ──────────────────── */
+    .grav-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+    .grav-opt { display: none; }
+    .grav-face {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 14px 8px;
+      border-radius: 14px;
+      border: 1.5px solid #ebebeb;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      background: #fafafa;
+      user-select: none;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      line-height: 1.3;
+    }
+    .grav-face .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      margin-bottom: 2px;
+    }
+    .grav-face:hover { border-color: #ddd; background: #f5f5f5; }
+    .grav-crit input:checked + .grav-face { border-color: #e05252; background: #fff5f5; color: #e05252; }
+    .grav-warn input:checked + .grav-face { border-color: #f0a500; background: #fffbf0; color: #c88700; }
+    .grav-info input:checked + .grav-face { border-color: #4a90d9; background: #f0f6ff; color: #4a90d9; }
+    .grav-crit .dot { background: #e05252; }
+    .grav-warn .dot { background: #f0a500; }
+    .grav-info .dot { background: #4a90d9; }
+
+    /* ── TECHNICIAN ROW ──────────────────── */
+    .tech-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      background: #fafafa;
+      border: 1.5px solid #ebebeb;
+      border-radius: 12px;
+      margin-bottom: 22px;
+    }
+    .tech-avatar {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      background: #1a1a1a;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 13px; font-weight: 600;
+      flex-shrink: 0;
+    }
+    .tech-info { flex: 1; }
+    .tech-name { font-size: 13px; font-weight: 600; color: #1a1a1a; }
+    .tech-role { font-size: 11px; color: #aaa; }
+
+    /* ── AUTOCOMPLETE ────────────────────── */
+    .combo-wrap { position: relative; }
+    .combo-dropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px); left: 0; right: 0;
+      background: #fff;
+      border: 1.5px solid #c0c0c0;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.1);
+      z-index: 50;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .combo-dropdown.open { display: block; }
+    .combo-option {
+      padding: 10px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      border-bottom: 1px solid #f5f5f5;
+      transition: background .1s;
+    }
+    .combo-option:last-child { border-bottom: none; }
+    .combo-option:hover { background: #f5f5f5; }
+    .combo-new { color: #4a90d9; font-style: italic; }
+
+    /* ── BTN ─────────────────────────────── */
+    .btn {
+      width: 100%;
+      padding: 15px;
+      background: #1a1a1a;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn:hover { background: #333; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,0,0,.15); }
+    .btn:active { transform: translateY(0); }
+    .btn:disabled { background: #ccc; cursor: not-allowed; transform: none; box-shadow: none; }
+    .btn.success { background: #3a9e74; }
+
+    /* ── TOAST ───────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: 28px; left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #fff;
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 4px 24px rgba(0,0,0,.12);
+      opacity: 0;
+      transition: all 0.35s cubic-bezier(0.16,1,0.3,1);
+      pointer-events: none;
+      z-index: 100;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.success { color: #3a9e74; }
+    .toast.error   { color: #e05252; }
+  </style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="top-label">Supervision RG250</div>
+  <h1>Ajouter une panne</h1>
+  <div class="subtitle">
+    Panne survenue sans alerte automatique — saisissez les détails pour enrichir le modèle.
+  </div>
+
+  <div class="card">
+
+    <!-- Technicien -->
+    <div class="section-label">Technicien</div>
+    <div class="tech-row">
+      <div class="tech-avatar" id="tech-avatar">N</div>
+      <div class="tech-info">
+        <div class="tech-name" id="tech-display">Nermine</div>
+        <div class="tech-role">Superviseur RG250</div>
+      </div>
+      <input type="text" id="tech-input" value="Nermine"
+        style="width:130px;padding:8px 12px;border:1.5px solid #ebebeb;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:13px;outline:none;background:#fafafa;"
+        oninput="updateTech(this.value)" placeholder="Votre nom…">
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Nom de la panne -->
+    <div class="section-label">Quelle panne a eu lieu ?</div>
+    <div class="field">
+      <label>Nom de la panne</label>
+      <div class="combo-wrap">
+        <input type="text" id="panne-input"
+          placeholder="Choisir ou écrire un nom…"
+          autocomplete="off"
+          oninput="comboFilter()"
+          onfocus="comboOpen()"
+          onblur="comboBlur()"/>
+        <div class="combo-dropdown" id="combo-dropdown"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Module concerné</label>
+      <div class="select-wrap">
+        <select id="module-sel">
+          <option value="">Sélectionner…</option>
+          <option value="soudure_sommet">Soudure sommet</option>
+          <option value="soudure_fond">Soudure fond</option>
+          <option value="sterilisation">Stérilisation</option>
+          <option value="dosage">Dosage</option>
+          <option value="convoyeur">Convoyeur</option>
+          <option value="chargement">Chargement cartons</option>
+          <option value="infrastructure">Infrastructure</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Quand -->
+    <div class="section-label">Quand ?</div>
+    <div class="field">
+      <label>Date et heure</label>
+      <input type="datetime-local" id="panne-ts"/>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Gravité -->
+    <div class="section-label">Gravité de l'arrêt</div>
+    <div class="grav-grid" style="margin-bottom: 22px;">
+      <div class="grav-crit">
+        <input type="radio" name="gravite" id="g-crit" value="critical" checked/>
+        <label class="grav-face" for="g-crit">
+          <div class="dot"></div>Arrêt complet
+        </label>
+      </div>
+      <div class="grav-warn">
+        <input type="radio" name="gravite" id="g-warn" value="warning"/>
+        <label class="grav-face" for="g-warn">
+          <div class="dot"></div>Pause auto
+        </label>
+      </div>
+      <div class="grav-info">
+        <input type="radio" name="gravite" id="g-info" value="info"/>
+        <label class="grav-face" for="g-info">
+          <div class="dot"></div>Dérive silencieuse
+        </label>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Observations -->
+    <div class="field">
+      <label>Observations <span style="font-weight:300;letter-spacing:0;text-transform:none;font-size:11px">(optionnel)</span></label>
+      <textarea id="notes" placeholder="Ce que vous avez observé, actions effectuées, durée de l'intervention…"></textarea>
+    </div>
+
+    <button class="btn" id="btn-submit" onclick="envoyer()">
+      Enregistrer la panne
+    </button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const API_BASE = 'http://localhost:8000';
+  const MACHINE_ID = 'RG250';
+  let PANNES_CONNUES = [];
+
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  document.getElementById('panne-ts').value =
+    `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+  function updateTech(v) {
+    const name = v.trim() || '?';
+    document.getElementById('tech-display').textContent = name;
+    document.getElementById('tech-avatar').textContent = name[0].toUpperCase();
+  }
+
+  function comboRender() {
+    const q = document.getElementById('panne-input').value.toLowerCase().trim();
+    const dd = document.getElementById('combo-dropdown');
+    const list = PANNES_CONNUES.filter(p => !q || p.toLowerCase().includes(q));
+
+    let html = list.map(p =>
+      `<div class="combo-option" onmousedown="comboSelect('${p.replace(/'/g, "&#39;")}')">${p}</div>`
+    ).join('');
+
+    if (q && !PANNES_CONNUES.some(p => p.toLowerCase() === q)) {
+      const val = document.getElementById('panne-input').value.trim();
+      html += `<div class="combo-option combo-new" onmousedown="comboSelect('${val.replace(/'/g, "&#39;")}')">➕ Ajouter "${val}"</div>`;
+    }
+
+    dd.innerHTML = html || `<div class="combo-option" style="color:#bbb;cursor:default">Aucun résultat</div>`;
+  }
+
+  function comboFilter() { comboRender(); document.getElementById('combo-dropdown').classList.add('open'); }
+  function comboOpen() { comboRender(); document.getElementById('combo-dropdown').classList.add('open'); }
+  function comboBlur() { setTimeout(() => document.getElementById('combo-dropdown').classList.remove('open'), 180); }
+
+  function comboSelect(val) {
+    document.getElementById('panne-input').value = val;
+    document.getElementById('combo-dropdown').classList.remove('open');
+    if (val && !PANNES_CONNUES.includes(val)) {
+      PANNES_CONNUES.push(val);
+      comboRender();
+      toast(`"${val}" ajoutée à la liste`, 'success');
+    }
+  }
+
+  function toast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast ' + type + ' show';
+    setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  function niveauImpactFromGravite(gravite) {
+    if (gravite === 'critical') return 'critical';
+    if (gravite === 'warning') return 'warning';
+    return 'info';
+  }
+
+  async function loadKnownPannes() {
+    try {
+      const response = await fetch(`${API_BASE}/supervisor/pannes-connues?machine_id=${encodeURIComponent(MACHINE_ID)}`);
+      if (!response.ok) throw new Error('fetch failed');
+      const rows = await response.json();
+      PANNES_CONNUES = Array.isArray(rows) ? rows.filter(Boolean) : [];
+      comboRender();
+    } catch (error) {
+      toast('Chargement des pannes connues indisponible.', 'error');
+    }
+  }
+
+  function envoyer() {
+    const btn = document.getElementById('btn-submit');
+    const panne = document.getElementById('panne-input').value.trim();
+    const module_ = document.getElementById('module-sel').value;
+    const ts = document.getElementById('panne-ts').value;
+    const gravite = document.querySelector('input[name="gravite"]:checked').value;
+    const tech = document.getElementById('tech-input').value.trim();
+    const notes = document.getElementById('notes').value.trim();
+
+    if (!tech) { toast('Veuillez entrer le nom du technicien.', 'error'); return; }
+    if (!panne) { toast('Veuillez entrer le nom de la panne.', 'error'); return; }
+    if (!module_) { toast('Veuillez sélectionner le module concerné.', 'error'); return; }
+    if (!ts) { toast('Veuillez indiquer la date et l\'heure.', 'error'); return; }
+
+    const payload = {
+      machine_id: MACHINE_ID,
+      panne_label: panne,
+      module: module_,
+      niveau_impact: niveauImpactFromGravite(gravite),
+      timestamp_panne: ts,
+      confirme_par: tech,
+      notes,
+    };
+
+    btn.disabled = true;
+    btn.textContent = 'Envoi en cours…';
+
+    fetch(`${API_BASE}/supervisor/manual`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(() => {
+        btn.classList.add('success');
+        btn.textContent = '✓ Panne enregistrée';
+        toast(`✅ "${panne}" enregistrée avec succès`, 'success');
+        if (!PANNES_CONNUES.includes(panne)) {
+          PANNES_CONNUES.unshift(panne);
+        }
+        setTimeout(() => {
+          document.getElementById('panne-input').value = '';
+          document.getElementById('module-sel').value = '';
+          document.getElementById('notes').value = '';
+          btn.classList.remove('success');
+          btn.disabled = false;
+          btn.textContent = 'Enregistrer la panne';
+          comboRender();
+        }, 2000);
+      })
+      .catch(() => {
+        btn.disabled = false;
+        btn.textContent = 'Enregistrer la panne';
+        toast('Erreur de connexion au serveur.', 'error');
+      });
+  }
+
+  loadKnownPannes();
+</script>
+</body>
+</html>
