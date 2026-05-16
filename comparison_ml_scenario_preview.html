@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Comparaison - Scénario vs ML indépendant</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --text: #17212b;
+      --muted: #64748b;
+      --card: #ffffff;
+      --border: #dbe3ea;
+      --scenario: #1976d2;
+      --ml: #f57c00;
+      --accent: #0f172a;
+      --shadow: 0 14px 40px rgba(15, 23, 42, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Segoe UI, Tahoma, Geneva, Verdana, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(25, 118, 210, 0.08), transparent 30%),
+        radial-gradient(circle at top right, rgba(245, 124, 0, 0.08), transparent 24%),
+        var(--bg);
+      color: var(--text);
+      padding: 28px;
+    }
+    .wrap { max-width: 1260px; margin: 0 auto; }
+    .hero {
+      display: grid;
+      grid-template-columns: 1.7fr 1fr;
+      gap: 18px;
+      margin-bottom: 20px;
+      align-items: stretch;
+    }
+    .hero-card, .info-card, .alert-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+    .hero-card { padding: 22px; }
+    .eyebrow {
+      display: inline-flex;
+      gap: 10px;
+      align-items: center;
+      font-size: 12px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 30px;
+      line-height: 1.1;
+      color: var(--accent);
+    }
+    .lead {
+      margin: 0;
+      color: var(--muted);
+      max-width: 76ch;
+      font-size: 15px;
+      line-height: 1.55;
+    }
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .legend .box {
+      padding: 16px;
+      border-radius: 14px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    .legend .label { font-size: 12px; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+    .legend .value { font-size: 18px; font-weight: 700; }
+    .scenario { color: var(--scenario); }
+    .ml { color: var(--ml); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    .alert-card { overflow: hidden; }
+    .head {
+      color: #fff;
+      padding: 18px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .head .title { font-size: 20px; font-weight: 800; line-height: 1.25; }
+    .head .sub { opacity: .92; font-size: 13px; margin-top: 4px; }
+    .badge {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.16);
+      border: 1px solid rgba(255,255,255,.24);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .content { padding: 20px; }
+    .section {
+      margin-top: 18px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .item {
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 12px;
+      min-height: 72px;
+    }
+    .item .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+    .item .val { font-size: 15px; font-weight: 700; color: var(--accent); line-height: 1.35; }
+    .msg {
+      background: #fff7ed;
+      border-left: 4px solid #fb923c;
+      border-radius: 10px;
+      padding: 14px;
+      line-height: 1.55;
+      color: #7c2d12;
+      white-space: pre-line;
+    }
+    .shap-list { display: grid; gap: 10px; }
+    .shap-item {
+      display: grid;
+      grid-template-columns: 1.4fr .9fr 1.2fr;
+      gap: 10px;
+      align-items: center;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+    }
+    .shap-item .name { font-weight: 700; }
+    .shap-item .trend { font-size: 14px; color: #334155; }
+    .shap-item .why { font-size: 13px; color: #475569; }
+    .footer {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    @media (max-width: 980px) {
+      .hero, .grid, .legend, .info-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="hero-card">
+        <div class="eyebrow">Comparaison visuelle</div>
+        <h1>Une alerte issue d’un scénario existant et une alerte issue du ML indépendant</h1>
+        <p class="lead">
+          À gauche, une alerte déclenchée par un scénario métier avec un composant précis et un message terrain.
+          À droite, une alerte synthétique du ML indépendant, enrichie par les indicateurs SHAP pour expliquer la détection.
+        </p>
+      </div>
+      <div class="hero-card">
+        <div class="legend">
+          <div class="box">
+            <div class="label">Source 1</div>
+            <div class="value scenario">Scénario existant</div>
+          </div>
+          <div class="box">
+            <div class="label">Source 2</div>
+            <div class="value ml">ML indépendant</div>
+          </div>
+          <div class="box">
+            <div class="label">Lecture superviseur</div>
+            <div class="value">Cause + contexte métier</div>
+          </div>
+          <div class="box">
+            <div class="label">Lecture technique</div>
+            <div class="value">Indicateurs clés SHAP</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <article class="alert-card">
+        <div class="head" style="background: linear-gradient(135deg, #1976d2, #4f8fe6);">
+          <div>
+            <div class="title">⚠️ WARNING - Dérive thermique sommet</div>
+            <div class="sub">Scénario existant • source métier</div>
+          </div>
+          <div class="badge">Déclenché par scénario</div>
+        </div>
+        <div class="content">
+          <div class="section">Information générale</div>
+          <div class="info-grid">
+            <div class="item"><div class="lbl">Module</div><div class="val">soudure_sommet</div></div>
+            <div class="item"><div class="lbl">Composant</div><div class="val">Steril1</div></div>
+            <div class="item"><div class="lbl">Anomalie</div><div class="val">Dérive thermique sommet</div></div>
+            <div class="item"><div class="lbl">Temps restant</div><div class="val">18 min</div></div>
+          </div>
+
+          <div class="section">Message d'alerte</div>
+          <div class="msg">Température Top1 sommet en hausse depuis 30 minutes.\nÉcart consigne détecté et régulateur instable.\nAction recommandée : surveiller la dérive thermique et préparer une intervention.</div>
+
+          <div class="section">Indicateurs clés</div>
+          <div class="shap-list">
+            <div class="shap-item">
+              <div class="name">Température Top1 sommet</div>
+              <div class="trend">En hausse</div>
+              <div class="why">Extrait du scénario métier</div>
+            </div>
+            <div class="shap-item">
+              <div class="name">Régulateur Top1 sommet</div>
+              <div class="trend">Instable</div>
+              <div class="why">Écart de pilotage détecté</div>
+            </div>
+            <div class="shap-item">
+              <div class="name">Anomalie Top1 sommet</div>
+              <div class="trend">Détectée</div>
+              <div class="why">Signal cohérent avec la dérive</div>
+            </div>
+          </div>
+
+          <div class="footer">
+            <span>⏰ Détection: 2026-05-12 14:23:00</span>
+            <span>🧩 Scénario: derive_thermique_sommet</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="alert-card">
+        <div class="head" style="background: linear-gradient(135deg, #f57c00, #f59e0b);">
+          <div>
+            <div class="title">⚠️ WARNING - Pression H2O2 en dérive</div>
+            <div class="sub">ML indépendant • alertes expliquées par SHAP</div>
+          </div>
+          <div class="badge">Détection ML</div>
+        </div>
+        <div class="content">
+          <div class="section">Information générale</div>
+          <div class="info-grid">
+            <div class="item"><div class="lbl">Module</div><div class="val">sterilisation</div></div>
+            <div class="item"><div class="lbl">Composant</div><div class="val"> </div></div>
+            <div class="item"><div class="lbl">Anomalie</div><div class="val">derive_pression_h2o2</div></div>
+            <div class="item"><div class="lbl">Temps restant</div><div class="val">N/A</div></div>
+          </div>
+
+          <div class="section">Message d'alerte</div>
+          <div class="msg">Prédiction ML — derive_pression_h2o2 | Confiance : 78% | Signal : Signal modéré | Aucun seuil dépassé pour l'instant</div>
+
+          <div class="section">Indicateurs clés</div>
+          <div class="shap-list">
+            <div class="shap-item">
+              <div class="name">Perte de pression H2O2</div>
+              <div class="trend">En hausse</div>
+              <div class="why">Premier facteur influent détecté</div>
+            </div>
+            <div class="shap-item">
+              <div class="name">Alarme H2O2 active</div>
+              <div class="trend">À surveiller</div>
+              <div class="why">Contribue au signal global</div>
+            </div>
+            <div class="shap-item">
+              <div class="name">Anomalie pression H2O2</div>
+              <div class="trend">Instable</div>
+              <div class="why">Dérive en cours d’apparition</div>
+            </div>
+          </div>
+
+          <div class="footer">
+            <span>⏰ Détection: 2026-05-12 14:34:00</span>
+            <span>🧩 Scénario: ml_derive_pression_h2o2</span>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</body>
+</html>

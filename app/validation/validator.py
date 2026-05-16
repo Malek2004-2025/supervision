@@ -1,4 +1,5 @@
 """
+app/validation/validator.py :
 Validateur de structure et cohérence - Contrôle qualité données.
 
 Rôle:

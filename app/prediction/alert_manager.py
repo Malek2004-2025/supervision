@@ -7,7 +7,7 @@ Rôle :
     Reçoit les PredictionResult des scénarios.
     Persiste les alertes dans t_predictions.
     Applique un anti-spam par scénario (évite les doublons toutes les X minutes).
-    Déclenche les notifications SMTP si sévérité CRITICAL.
+    Déclenche les notifications SMTP pour sévérité WARNING et CRITICAL.
 
 Anti-spam :
     Par défaut, un scénario ne peut émettre qu'une alerte par fenêtre
@@ -16,10 +16,11 @@ Anti-spam :
 
 Interaction avec le reste du backend :
     - Lit/écrit t_predictions via core.database (même pattern que les autres writers)
-    - Appelle smtp.trigger_manager pour les notifications CRITICAL
+    - Appelle smtp.trigger_manager pour les notifications WARNING/CRITICAL
     - N'interagit PAS avec le pipeline principal (pas de modification d'objets PLC)
 """
 
+import json
 import logging
 from datetime import datetime, timedelta
 from typing import Dict, Optional
@@ -54,6 +55,9 @@ class AlertManager:
         # Dernière alerte émise par scénario : { scenario_nom: datetime }
         self._last_alert: Dict[str, datetime] = {}
 
+        # Colonnes réellement disponibles dans t_predictions
+        self._prediction_columns_cache = None
+
         # Compteurs pour monitoring
         self._total_emitted = 0
         self._total_suppressed = 0
@@ -69,7 +73,7 @@ class AlertManager:
         Séquence :
         1. Vérifie l'anti-spam — si trop récent, supprime silencieusement
         2. Insère dans t_predictions
-        3. Déclenche SMTP si CRITICAL
+        3. Déclenche SMTP si WARNING ou CRITICAL
         4. Retourne l'id inséré, ou None si supprimé
 
         Args:
@@ -97,8 +101,11 @@ class AlertManager:
                 f"{result.scenario_nom} | {result.severite} | {result.composant}"
             )
 
-            # Notification SMTP pour les CRITICAL (si scénario non exclus)
-            if result.severite == "CRITICAL" and result.scenario_nom not in SCENARIOS_EXCLUDED_FROM_EMAIL:
+            # Notification SMTP pour WARNING et CRITICAL (si scénario non exclus)
+            if (
+                result.severite in ("WARNING", "CRITICAL")
+                and result.scenario_nom not in SCENARIOS_EXCLUDED_FROM_EMAIL
+            ):
                 self._notify_smtp(result, prediction_id, machine_id)
 
         return prediction_id
@@ -133,6 +140,34 @@ class AlertManager:
     # PERSISTANCE SQL
     # =========================================================================
 
+    def _get_prediction_columns(self):
+        """
+        Retourne l'ensemble des colonnes présentes dans t_predictions.
+        Cache le résultat pour éviter de requêter le schéma à chaque alerte.
+        """
+        if self._prediction_columns_cache is not None:
+            return self._prediction_columns_cache
+
+        try:
+            conn = get_connection()
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT COLUMN_NAME
+                FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_NAME = 't_predictions'
+                """
+            )
+            columns = {row[0].lower() for row in cursor.fetchall()}
+            cursor.close()
+            conn.close()
+            self._prediction_columns_cache = columns
+        except Exception as e:
+            logger.warning(f"[ALERT_MANAGER] Impossible de lire le schéma t_predictions : {e}")
+            self._prediction_columns_cache = set()
+
+        return self._prediction_columns_cache
+
     def _insert(self, result: PredictionResult, machine_id: str) -> Optional[int]:
         """
         Insère une alerte prédictive dans t_predictions.
@@ -140,15 +175,57 @@ class AlertManager:
         """
         shift = get_shift(result.timestamp.hour)
 
-        sql = """
+        available_columns = self._get_prediction_columns()
+
+        extra_columns = []
+        extra_values = []
+
+        meta = result.meta or {}
+
+        if "source" in available_columns:
+            extra_columns.append("source")
+            extra_values.append(meta.get("source", "module"))
+
+        if "score_confiance" in available_columns:
+            extra_columns.append("score_confiance")
+            extra_values.append(meta.get("score_confiance"))
+
+        if "shap_top3" in available_columns:
+            extra_columns.append("shap_top3")
+            extra_values.append(json.dumps(meta.get("shap_top3", []), ensure_ascii=False))
+
+        if "features_snapshot" in available_columns:
+            extra_columns.append("features_snapshot")
+            extra_values.append(json.dumps(meta.get("features_snapshot", {}), ensure_ascii=False))
+
+        if "ml_label_original" in available_columns:
+            extra_columns.append("ml_label_original")
+            extra_values.append(meta.get("ml_label_original"))
+
+        columns = [
+            "machine_id",
+            "timestamp",
+            "scenario_nom",
+            "module",
+            "composant",
+            "panne_cible",
+            "niveau",
+            "severite",
+            "valeur_actuelle",
+            "valeur_normale",
+            "tendance",
+            "temps_restant_min",
+            "message",
+            "shift",
+        ] + extra_columns
+
+        placeholders = ", ".join(["?" for _ in columns])
+        sql = f"""
             INSERT INTO t_predictions (
-                machine_id, timestamp, scenario_nom, module,
-                composant, panne_cible, niveau, severite,
-                valeur_actuelle, valeur_normale, tendance,
-                temps_restant_min, message, shift, created_at
+                {', '.join(columns)}, created_at
             )
             OUTPUT INSERTED.id
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, GETDATE())
+            VALUES ({placeholders}, GETDATE())
         """
 
         params = (
@@ -166,6 +243,7 @@ class AlertManager:
             result.temps_restant_min,
             result.message[:500],
             shift,
+            *extra_values,
         )
 
         try:
@@ -262,23 +340,16 @@ class AlertManager:
         machine_id: str,
     ) -> None:
         """
-        Déclenche une notification email pour les alertes CRITICAL.
+        Déclenche une notification email pour les alertes WARNING/CRITICAL.
+        Envoie pour toutes les sources (modules, ML, etc.).
         Import local pour éviter dépendance circulaire.
         """
         try:
             from app.smtp.trigger_manager import trigger_manager
 
-            subject = (
-                f"[PRÉDICTIF CRITICAL] {result.panne_cible} — "
-                f"{result.composant} | {machine_id}"
-            )
-
-            body = self._format_email_body(result, prediction_id)
-
             trigger_manager.notify_prediction(
                 prediction_id=prediction_id,
-                subject=subject,
-                body_text=body,
+                prediction=result,
             )
 
         except Exception as e:

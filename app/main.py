@@ -48,7 +48,6 @@ from app.features.feature_assembler import feature_assembler
 
 from app.ml.model_loader import model_loader
 from app.ml.classifier import ml_classifier
-
 from app.writer.router import route
 from app.writer.batch_manager import batch_manager
 from app.oee.state_tracker import state_tracker
@@ -61,10 +60,12 @@ from app.chat.chat_router import router as chat_router
 from app.oee.arrets_router import router as arrets_router
 from app.oee.reliability_router import router as reliability_router
 from app.prediction.supervisor_router import router as supervisor_router
+from app.prediction.scenario_runner import scenario_runner
 
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
+from app.smtp.session_service import envoyer_alerte_connectes
 configure_logging()
 
 logger = logging.getLogger(__name__)
@@ -74,16 +75,19 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     """Démarre et arrête la boucle d'acquisition avec le cycle de vie FastAPI."""
     logger.info("Serveur FastAPI démarre — lancement acquisition...")
-    task = asyncio.create_task(acquisition_loop())
+    tasks: list[asyncio.Task] = [asyncio.create_task(acquisition_loop())]
     try:
         yield
     finally:
-        task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            batch_manager.force_flush()
-            logger.info("Boucle d'acquisition arrêtée proprement")
+        for task in tasks:
+            task.cancel()
+        for task in tasks:
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+        batch_manager.force_flush()
+        logger.info("Boucle d'acquisition arrêtée proprement")
 
 
 app = FastAPI(title="Supervision RG250", lifespan=lifespan)
@@ -110,6 +114,10 @@ async def acquisition_loop():
     # ═══════════════════════════════════════════════════════════
     # INITIALISATION AU DÉMARRAGE
     # ═══════════════════════════════════════════════════════════
+
+    # Charger les scénarios prédictifs (modules hybrides)
+    scenario_runner.load_scenarios()
+    logger.info("[INIT] Scénarios prédictifs chargés")
 
     # Charger le mapping event_code → entier pour le ML
     # Charger le modèle ML
@@ -266,6 +274,11 @@ async def acquisition_loop():
                 f"[CYCLE {cycle_count}] FEATURES : "
                 f"{len(ml_ready_objects)} objets ML-ready"
             )
+
+            # ═══════════════════════════════════════════════════
+            # ÉTAPE 3B+ : SCÉNARIOS PRÉDICTIFS (modules hybrides)
+            # ═══════════════════════════════════════════════════
+            await scenario_runner.tick(cache_manager, history_manager, "RG250")
 
             # ═══════════════════════════════════════════════════
             # ÉTAPE 3C : CLASSIFICATION ML

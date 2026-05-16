@@ -22,20 +22,20 @@ from typing import List
 
 from app.prediction.base_scenario import BaseScenario
 from app.prediction.alert_manager import alert_manager
+from app.prediction import features_cache
+from app.ml import ml_filter
+from app.ml.ml_independent_runner import ml_independent_runner
+from app.ml.ml_predictor import get_ml_predictor
 
-# Import de tous les scénarios
+# Import des scénarios retenus
 # Dosage
-from app.prediction.scenarios.dosage.derive_compensation_doseur import DeriveCompensationDoseur
-from app.prediction.scenarios.dosage.desequilibre_rejet_ligne import DesequilibreRejetLigne
 from app.prediction.scenarios.dosage.niveau_produit_cuve import NiveauProduitCuve
-from app.prediction.scenarios.dosage.timeout_vanne_dosage import TimeoutVanneDosage
 from app.prediction.scenarios.dosage.derive_flowmetre import DeriveFlowmetre
 
 # Soudure sommet
 from app.prediction.scenarios.soudure_sommet.derive_thermique_sommet import DeriveThermiqueSommet
 from app.prediction.scenarios.soudure_sommet.pid_anormal_sommet import PidAnormalSommet
-from app.prediction.scenarios.soudure_sommet.usure_sonotrode import UsureSonotrode
-from app.prediction.scenarios.soudure_sommet.pression_air_sommet import PressionAirSommet
+from app.prediction.scenarios.soudure_sommet.pression_air_general import PressionAirGeneral
 
 # Soudure fond
 from app.prediction.scenarios.soudure_fond.derive_thermique_fond import DeriveThermiqueFond
@@ -50,20 +50,13 @@ from app.prediction.scenarios.sterilisation.pid_anormal_steril import PidAnormal
 
 # Chargement
 from app.prediction.scenarios.chargement.echec_chargement_mandrin import EchecChargementMandrin
-from app.prediction.scenarios.chargement.rupture_stock_cartons import RuptureStockCartons
 from app.prediction.scenarios.chargement.embrayage_mandrin import EmbrayageMandrin
 
 # Convoyeur
 from app.prediction.scenarios.convoyeur.lubrification_convoyeur import LubrificationConvoyeur
-from app.prediction.scenarios.convoyeur.surcharge_moteur_principal import SurchargeMoteurPrincipal
 from app.prediction.scenarios.convoyeur.surcharge_ventilateurs import SurchargeVentilateurs
 from app.prediction.scenarios.convoyeur.embrayage_chaine import EmbrayageChaine
 from app.prediction.scenarios.convoyeur.derive_rail_inferieur import DeriveRailInferieur
-
-# Infrastructure
-from app.prediction.scenarios.infrastructure.water_chiller import WaterChiller
-from app.prediction.scenarios.infrastructure.ligne_sortie_pleine import LigneSortiePleine
-from app.prediction.scenarios.infrastructure.pression_air_comprime import PressionAirComprime
 
 logger = logging.getLogger(__name__)
 
@@ -79,25 +72,46 @@ class ScenarioRunner:
         self._total_runs = 0
         self._total_alerts = 0
         self._loaded = False
+        self._ml_predictor = get_ml_predictor()
+        self._ml_runner = ml_independent_runner
+
+    def _extract_features(self, cache, machine_id: str) -> dict:
+        """
+        Extrait le snapshot des features dans l'ordre attendu par le modèle ML.
+
+        Priorité:
+            1. snapshot prédictif partagé via features_cache
+            2. cache passé si c'est déjà un dict de features
+        """
+        snapshot = {}
+
+        try:
+            snapshot = features_cache.get_snapshot(machine_id)
+        except Exception:
+            snapshot = {}
+
+        if not snapshot and isinstance(cache, dict):
+            snapshot = cache
+
+        return {
+            feature_key: snapshot.get(feature_key)
+            for feature_key in BaseScenario.FEATURE_SNAPSHOT_KEYS
+        }
 
     def load_scenarios(self) -> None:
         """
-        Instancie tous les scénarios.
+        Instancie les scénarios activés.
         Appelé une seule fois au démarrage depuis main.py.
         """
         self._scenarios = [
             # Dosage
-            DeriveCompensationDoseur(),
-            DesequilibreRejetLigne(),
             NiveauProduitCuve(),
-            TimeoutVanneDosage(),
             DeriveFlowmetre(),
 
             # Soudure sommet
             DeriveThermiqueSommet(),
             PidAnormalSommet(),
-            UsureSonotrode(),
-            PressionAirSommet(),
+            PressionAirGeneral(),
 
             # Soudure fond
             DeriveThermiqueFond(),
@@ -112,20 +126,13 @@ class ScenarioRunner:
 
             # Chargement
             EchecChargementMandrin(),
-            RuptureStockCartons(),
             EmbrayageMandrin(),
 
             # Convoyeur
             LubrificationConvoyeur(),
-            SurchargeMoteurPrincipal(),
             SurchargeVentilateurs(),
             EmbrayageChaine(),
             DeriveRailInferieur(),
-
-            # Infrastructure
-            WaterChiller(),
-            LigneSortiePleine(),
-            PressionAirComprime(),
         ]
 
         self._loaded = True
@@ -150,6 +157,7 @@ class ScenarioRunner:
 
         self._total_runs += 1
         alerts_this_tick = 0
+        features_dict = self._extract_features(cache, machine_id)
 
         for scenario in self._scenarios:
             try:
@@ -168,10 +176,17 @@ class ScenarioRunner:
                                     f"({scenario.scenario_nom}): {e} — utilisation du message par défaut"
                                 )
                         
-                        prediction_id = alert_manager.process(result, machine_id)
-                        if prediction_id:
-                            alerts_this_tick += 1
-                            self._total_alerts += 1
+                        filtered = ml_filter.filter_and_enrich(
+                            result,
+                            features_dict,
+                            self._ml_predictor,
+                        )
+
+                        if filtered is not None:
+                            prediction_id = alert_manager.process(filtered, machine_id)
+                            if prediction_id:
+                                alerts_this_tick += 1
+                                self._total_alerts += 1
                     except Exception as e:
                         logger.error(
                             f"[SCENARIO_RUNNER] Erreur en traitant alerte {scenario.scenario_nom}: {e}",
@@ -189,6 +204,19 @@ class ScenarioRunner:
             logger.info(
                 f"[SCENARIO_RUNNER] Cycle {self._total_runs} : "
                 f"{alerts_this_tick} alerte(s) émise(s)"
+            )
+
+        try:
+            await self._ml_runner.run(
+                features_dict,
+                machine_id,
+                self._ml_predictor,
+                alert_manager,
+            )
+        except Exception as e:
+            logger.error(
+                f"[SCENARIO_RUNNER] Erreur runner ML indépendant : {e}",
+                exc_info=True,
             )
 
     def get_stats(self) -> dict:

@@ -1,4 +1,5 @@
 """
+app/validation/flipflop_filter.py :
 Filtre flip-flop - Élimination bruit haute fréquence.
 
 Rôle:

@@ -10,6 +10,7 @@ import pickle
 import json
 import argparse  
 from pathlib import Path
+import matplotlib.pyplot as plt
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import classification_report, confusion_matrix, accuracy_score
@@ -214,6 +215,12 @@ def train_model(dataset_path: str):
             print(f"{cm[i][j]:>12}", end="")
         print()
 
+    confusion_matrix_df = pd.DataFrame(
+        cm,
+        index=[f"Actual_{label}" for label in class_labels],
+        columns=[f"Predicted_{label}" for label in class_labels],
+    )
+
     accuracy = accuracy_score(y_test, y_pred)
     print(f"\n" + "="*60)
     print(f"ACCURACY: {accuracy:.4f} ({accuracy*100:.2f}%)")
@@ -240,6 +247,45 @@ def train_model(dataset_path: str):
     # Sauvegarder modèle
     model_path = Path(settings.ML_MODEL_PATH)
     model_path.parent.mkdir(parents=True, exist_ok=True)
+
+    confusion_matrix_path = model_path.with_name(
+        f"{model_path.stem}_confusion_matrix.csv"
+    )
+    confusion_matrix_df.to_csv(confusion_matrix_path, index=True)
+
+    confusion_matrix_png_path = model_path.with_name(
+        f"{model_path.stem}_confusion_matrix.png"
+    )
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+    image = ax.imshow(cm, interpolation='nearest', cmap='Blues')
+    ax.figure.colorbar(image, ax=ax)
+    ax.set(
+        xticks=range(len(class_labels)),
+        yticks=range(len(class_labels)),
+        xticklabels=[f"Label {label}" for label in class_labels],
+        yticklabels=[f"Label {label}" for label in class_labels],
+        ylabel='Actual',
+        xlabel='Predicted',
+        title='Confusion Matrix - Random Forest',
+    )
+    plt.setp(ax.get_xticklabels(), rotation=45, ha='right', rotation_mode='anchor')
+
+    threshold = cm.max() / 2 if cm.size else 0
+    for i in range(cm.shape[0]):
+        for j in range(cm.shape[1]):
+            ax.text(
+                j,
+                i,
+                format(cm[i, j], 'd'),
+                ha='center',
+                va='center',
+                color='white' if cm[i, j] > threshold else 'black'
+            )
+
+    fig.tight_layout()
+    fig.savefig(confusion_matrix_png_path, dpi=200, bbox_inches='tight')
+    plt.close(fig)
     
     with open(model_path, 'wb') as f:
         pickle.dump(model, f)
@@ -256,6 +302,9 @@ def train_model(dataset_path: str):
         'train_size': int(len(X_train)),
         'test_size': int(len(X_test)),
         'accuracy': float(accuracy),
+        'confusion_matrix': cm.tolist(),
+        'confusion_matrix_path': str(confusion_matrix_path),
+        'confusion_matrix_png_path': str(confusion_matrix_png_path),
         'class_distribution': class_counts.to_dict(),
         'event_code_mapping': event_code_mapping,
         'machine_state_mapping': STATE_PRIORITY,
@@ -266,6 +315,8 @@ def train_model(dataset_path: str):
         json.dump(metadata, f, indent=2)
     
     print(f"\n Model saved to: {model_path}")
+    print(f" Confusion matrix saved to: {confusion_matrix_path}")
+    print(f" Confusion matrix PNG saved to: {confusion_matrix_png_path}")
     print(f" Metadata saved to: {metadata_path}")
     print("\n Training pipeline complete!")
 

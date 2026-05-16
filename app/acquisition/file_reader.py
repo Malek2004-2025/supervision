@@ -1,4 +1,5 @@
 """
+Acquisition/file_reader.py : 
 Lecteur incrémental de fichier PME - Acquisition de données brutes.
 
 Rôle:

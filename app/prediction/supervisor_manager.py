@@ -28,7 +28,7 @@ from app.prediction import features_cache
 
 logger = logging.getLogger(__name__)
 
-# Liste ordonnée des 62 colonnes features — doit correspondre exactement
+# Liste ordonnée des colonnes features — doit correspondre exactement
 # à BaseScenario.FEATURE_SNAPSHOT_KEYS et aux colonnes de t_training_dataset
 FEATURE_COLUMNS = [
     "sommet_top1_slope_30min",
@@ -60,6 +60,12 @@ FEATURE_COLUMNS = [
     "steril_zone_n_slope_30min",
     "steril_zone_n_zscore",
     "steril_stabilisation_active",
+    "steril_zone1_pid_avg_15pts",
+    "steril_zone2_pid_avg_15pts",
+    "steril_zone1_pid_zscore",
+    "steril_zone2_pid_zscore",
+    "steril_pid_zone1_std_30min",
+    "steril_pid_zone2_std_30min",
     "h2o2_pump_cmd_feedback_delta",
     "h2o2_alarm_active",
     "h2o2_pression_slope",
@@ -184,10 +190,13 @@ class SupervisorManager:
         )
 
         if label_id:
+            # Insérer dans t_training_dataset avec label "normal" pour apprendre l'état normal
+            self._insert_training_row(label_id, data["machine_id"], "normal")
             self._total_rejected += 1
             logger.info(
                 f"[SUPERVISOR_MANAGER] Fausse alerte enregistrée : "
-                f"label_id={label_id} | prediction_id={data['prediction_id']}"
+                f"label_id={label_id} | prediction_id={data['prediction_id']} | "
+                f"Dataset augmenté avec état 'normal' pour améliorer détection"
             )
 
         return label_id

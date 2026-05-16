@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alerte Prédictive - Dérive Thermique</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f5f5f5; margin: 0; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .alert-email { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); overflow: hidden; }
+        .alert-header { padding: 20px; color: white; font-weight: bold; font-size: 18px; display: flex; justify-content: space-between; align-items: center; background-color: #d32f2f; }
+        .alert-body { padding: 25px; }
+        .section-title { font-size: 14px; font-weight: bold; color: #555; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; border-bottom: 2px solid #eee; padding-bottom: 5px; }
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        .info-item { background-color: #f9f9f9; padding: 12px; border-radius: 4px; border-left: 4px solid #d32f2f; }
+        .info-label { font-size: 12px; color: #888; text-transform: uppercase; margin-bottom: 3px; }
+        .info-value { font-size: 16px; font-weight: 600; color: #333; }
+        .message-box { background-color: #fff3cd; border-left: 4px solid #d32f2f; padding: 12px; border-radius: 4px; margin-bottom: 15px; }
+        .features-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; background-color: #f9f9f9; }
+        .features-table thead { background-color: #e8e8e8; }
+        .features-table th, .features-table td { padding: 10px; text-align: left; font-size: 12px; border-bottom: 1px solid #ddd; }
+        .feature-name { font-weight: 600; color: #333; }
+        .feature-value { color: #666; font-family: 'Courier New', monospace; }
+        .trend-up { color: #d32f2f; }
+        .trend-down { color: #388e3c; }
+        .trend-stable { color: #1976d2; }
+        .timestamp { font-size: 12px; color: #999; margin-top: 20px; padding-top: 15px; border-top: 1px solid #eee; }
+        .footer { background-color: #f5f5f5; padding: 15px 25px; font-size: 12px; color: #888; text-align: center; border-top: 1px solid #ddd; }
+        .severity-badge { background-color: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 3px; font-size: 13px; }
+        .scenario-name { font-size: 12px; opacity: 0.9; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="alert-email">
+            <div class="alert-header">
+                <div>
+                    🚨 CRITICAL - Dérive Thermique
+                    <div class="scenario-name">Module Soudure Sommet</div>
+                </div>
+                <div class="severity-badge">Niv1</div>
+            </div>
+            <div class="alert-body">
+                <div class="alert-section">
+                    <div class="section-title">Information Générale</div>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-label">Module</div>
+                            <div class="info-value">Soudure Sommet</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Composant</div>
+                            <div class="info-value">Top1</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Anomalie</div>
+                            <div class="info-value">Dérive Thermique</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Temps Restant</div>
+                            <div class="info-value">11 min ⏱️</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="alert-section">
+                    <div class="section-title">Message d'Alerte</div>
+                    <div class="message-box">
+                        Risque critique détecté : La température du régulateur Top1 dépasse 95°C. Intervention requise dans les 11 prochaines minutes pour éviter un arrêt de production.
+                    </div>
+                </div>
+
+                <div class="alert-section">
+                    <div class="section-title">Indicateurs Clés (depuis TRANSLATIONS)</div>
+                    <table class="features-table">
+                        <thead>
+                            <tr>
+                                <th>Indicateur</th>
+                                <th>Valeur Actuelle</th>
+                                <th>Interprétation</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            
+            <tr>
+                <td class="feature-name">Température Top1 sommet</td>
+                <td class="feature-value">N/A</td>
+                <td><span class="trend-stable">→ Données manquantes</span></td>
+            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="timestamp">
+                    ⏰ Détection: 2026-05-10 22:58:48<br>
+                    🔍 ID Prédiction: PRED-2026-05-10-0847<br>
+                    📊 Confiance: N/A%<br>
+                    📈 Valeur Actuelle: 95.2 / Normale: 80.0
+                </div>
+            </div>
+            <div class="footer">
+                © 2026 Système de Maintenance Prédictive • Ne pas répondre à cet email<br>
+                <small>Cette alerte a été générée par le scénario: <strong>derive_thermique_sommet</strong></small>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

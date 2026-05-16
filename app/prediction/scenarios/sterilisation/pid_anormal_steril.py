@@ -46,6 +46,12 @@ class PidAnormalSteril(BaseScenario):
         self._learned_std: Dict[str, float] = {}
         self._learning_done: Dict[str, bool] = {}
         self._last_sample_time: Optional[datetime] = None
+        self.steril_zone1_pid_avg_15pts = None
+        self.steril_zone2_pid_avg_15pts = None
+        self.steril_zone1_pid_zscore = None
+        self.steril_zone2_pid_zscore = None
+        self.steril_pid_zone1_std_30min = None
+        self.steril_pid_zone2_std_30min = None
 
         for zone, _, _, _ in self.ZONES:
             self._pid_history[zone] = deque(maxlen=5000)
@@ -114,6 +120,19 @@ class PidAnormalSteril(BaseScenario):
             if any(v is None for v in [pid, temp, setpoint]):
                 continue
 
+            recent_pid_values = [
+                val for ts, val in self._pid_history[zone]
+                if ts >= now - timedelta(minutes=30)
+            ]
+            pid_avg_15pts = np.mean(recent_pid_values[-15:]) if recent_pid_values else None
+            pid_std_30min = np.std(recent_pid_values) if recent_pid_values else None
+            if zone == "Steril1":
+                self.steril_zone1_pid_avg_15pts = pid_avg_15pts
+                self.steril_pid_zone1_std_30min = pid_std_30min
+            elif zone == "Steril2":
+                self.steril_zone2_pid_avg_15pts = pid_avg_15pts
+                self.steril_pid_zone2_std_30min = pid_std_30min
+
             self._pid_history[zone].append((now, pid))
 
             if not self._is_temp_ok(temp, setpoint):
@@ -134,6 +153,10 @@ class PidAnormalSteril(BaseScenario):
                 continue
             zscore = (pid - self._learned_mean[zone]) / self._learned_std[zone]
             self._zscore_window[zone].append(zscore)
+            if zone == "Steril1":
+                self.steril_zone1_pid_zscore = zscore
+            elif zone == "Steril2":
+                self.steril_zone2_pid_zscore = zscore
 
             if len(self._zscore_window[zone]) < 5:
                 continue

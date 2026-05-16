@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alerte Prédictive - Niveau Bas</title>
+    <style>
+        body { font-family: Segoe UI, Tahoma, Geneva, Verdana, sans-serif; background: #f5f5f5; margin: 0; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .card { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); overflow: hidden; }
+        .head { padding: 20px; color: #fff; background: #f57c00; font-weight: 700; display: flex; justify-content: space-between; }
+        .body { padding: 24px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+        .item { background: #f9f9f9; border-left: 4px solid #f57c00; border-radius: 4px; padding: 10px; }
+        .lbl { font-size: 12px; color: #777; text-transform: uppercase; }
+        .val { font-size: 15px; font-weight: 600; color: #222; }
+        .sec { font-size: 13px; color: #555; text-transform: uppercase; border-bottom: 2px solid #eee; margin: 16px 0 8px; padding-bottom: 4px; }
+        .msg { background: #fff3cd; border-left: 4px solid #f57c00; border-radius: 4px; padding: 12px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border-bottom: 1px solid #ddd; text-align: left; padding: 8px; font-size: 12px; }
+        thead { background: #e8e8e8; }
+        .feature-name { font-weight: 600; color: #333; }
+        .feature-value { font-family: Consolas, monospace; color: #555; }
+        .trend-up { color: #d32f2f; }
+        .trend-down { color: #388e3c; }
+        .trend-stable { color: #1976d2; }
+        .foot { margin-top: 16px; padding-top: 10px; border-top: 1px solid #eee; color: #888; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="head">
+                <div>⚠️ WARNING - Niveau Bas<br><small>Module Chargement</small></div>
+                <div>Niv2</div>
+            </div>
+            <div class="body">
+                <div class="sec">Information générale</div>
+                <div class="grid">
+                    <div class="item"><div class="lbl">Module</div><div class="val">Chargement</div></div>
+                    <div class="item"><div class="lbl">Composant</div><div class="val">Cuve Produit</div></div>
+                    <div class="item"><div class="lbl">Anomalie</div><div class="val">Niveau Bas</div></div>
+                    <div class="item"><div class="lbl">Temps restant</div><div class="val">240 min</div></div>
+                </div>
+
+                <div class="sec">Message d'alerte</div>
+                <div class="msg">Maintenance préventive recommandée : Le niveau du produit en cuve atteint un seuil critique.</div>
+
+                <div class="sec">Indicateurs clés</div>
+                <table>
+                    <thead><tr><th>Indicateur</th><th>Valeur</th><th>Interprétation</th></tr></thead>
+                    <tbody><tr><td colspan='3'>Aucun indicateur clé disponible dans meta.features</td></tr></tbody>
+                </table>
+
+                <div class="foot">
+                    ⏰ Détection: 2026-05-11 15:07:28<br>
+                    🔍 ID Prédiction: PRED-2026-05-10-0821<br>
+                    📈 Valeur Actuelle: 12.5 / Normale: 75.0<br>
+                    🧩 Scénario: niveau_produit_cuve
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

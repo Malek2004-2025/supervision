@@ -1,4 +1,4 @@
-"""Model trainer — entraîne XGBoost + Random Forest sur les données historiques.
+"""Model trainer — entraîne XGBoost sur les données historiques.
 
 Place : app/ml/model_trainer.py  (remplace ou complète l'existant)
 
@@ -11,10 +11,10 @@ Ce script :
   2. Lit t_incidents (incidents confirmés uniquement)
   3. Associe chaque incident aux features des 4h qui le précèdent
   4. Construit les exemples négatifs (périodes sans incident)
-  5. Entraîne XGBoost ET Random Forest
-  6. Compare les deux sur un jeu de test
-  7. Sauvegarde le meilleur modèle en .pkl
-  8. Génère un rapport de performance
+    5. Entraîne XGBoost
+    6. Évalue le modèle sur un jeu de test
+    7. Sauvegarde le modèle en .pkl
+    8. Génère un rapport de performance
 
 Nécessite : pip install xgboost scikit-learn pandas numpy
 """
@@ -286,108 +286,62 @@ def train_and_evaluate(
     feature_names: List[str],
 ) -> Dict[str, Any]:
     """
-    Entraîne XGBoost ET Random Forest, compare les deux, retourne le meilleur.
+    Entraîne XGBoost et retourne les métriques d'évaluation.
     """
-    from sklearn.ensemble import RandomForestClassifier
     from sklearn.metrics import classification_report, accuracy_score
     from sklearn.preprocessing import LabelEncoder
 
     try:
         from xgboost import XGBClassifier
-        xgb_available = True
     except ImportError:
-        logger.warning("XGBoost non installé — pip install xgboost. Seul Random Forest sera utilisé.")
-        xgb_available = False
+        logger.error("XGBoost non installé — installez-le avec: pip install xgboost")
+        raise
 
     le = LabelEncoder()
     le.fit(classes)
     y_train_enc = le.transform(y_train)
     y_test_enc  = le.transform(y_test)
 
-    results = {}
-
-    # --- Random Forest ---
-    logger.info("Entraînement Random Forest...")
-    rf = RandomForestClassifier(
-        n_estimators=200,
-        max_depth=15,
-        min_samples_split=5,
-        min_samples_leaf=2,
-        class_weight="balanced",
+    logger.info("Entraînement XGBoost...")
+    n_classes = len(classes)
+    xgb = XGBClassifier(
+        n_estimators=300,
+        max_depth=6,
+        learning_rate=0.05,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        use_label_encoder=False,
+        eval_metric="mlogloss",
+        objective="multi:softprob" if n_classes > 2 else "binary:logistic",
+        num_class=n_classes if n_classes > 2 else None,
         random_state=42,
         n_jobs=-1,
     )
-    rf.fit(X_train, y_train_enc)
-    rf_pred = rf.predict(X_test)
-    rf_acc  = accuracy_score(y_test_enc, rf_pred)
-    rf_report = classification_report(
-        y_test_enc, rf_pred,
+    xgb.fit(X_train, y_train_enc)
+    xgb_pred = xgb.predict(X_test)
+    xgb_acc  = accuracy_score(y_test_enc, xgb_pred)
+    xgb_report = classification_report(
+        y_test_enc, xgb_pred,
         target_names=le.classes_,
         output_dict=True,
         zero_division=0,
     )
-    results["random_forest"] = {
-        "model": rf,
-        "accuracy": rf_acc,
-        "report": rf_report,
-    }
-    logger.info(f"  Random Forest accuracy : {rf_acc:.3f}")
+    logger.info(f"  XGBoost accuracy : {xgb_acc:.3f}")
 
-    # --- XGBoost ---
-    if xgb_available:
-        logger.info("Entraînement XGBoost...")
-        n_classes = len(classes)
-        xgb = XGBClassifier(
-            n_estimators=300,
-            max_depth=6,
-            learning_rate=0.05,
-            subsample=0.8,
-            colsample_bytree=0.8,
-            use_label_encoder=False,
-            eval_metric="mlogloss",
-            objective="multi:softprob" if n_classes > 2 else "binary:logistic",
-            num_class=n_classes if n_classes > 2 else None,
-            random_state=42,
-            n_jobs=-1,
-        )
-        xgb.fit(X_train, y_train_enc)
-        xgb_pred = xgb.predict(X_test)
-        xgb_acc  = accuracy_score(y_test_enc, xgb_pred)
-        xgb_report = classification_report(
-            y_test_enc, xgb_pred,
-            target_names=le.classes_,
-            output_dict=True,
-            zero_division=0,
-        )
-        results["xgboost"] = {
-            "model": xgb,
-            "accuracy": xgb_acc,
-            "report": xgb_report,
-        }
-        logger.info(f"  XGBoost accuracy     : {xgb_acc:.3f}")
-
-    # --- Choisir le meilleur ---
-    best_name = max(results, key=lambda k: results[k]["accuracy"])
-    best      = results[best_name]
-    logger.info(f"Meilleur modèle : {best_name} (accuracy={best['accuracy']:.3f})")
-
-    # Feature importance (Random Forest toujours disponible)
-    rf_model = results["random_forest"]["model"]
-    importances = dict(zip(feature_names, rf_model.feature_importances_))
+    importances = dict(zip(feature_names, xgb.feature_importances_))
     top_features = sorted(importances.items(), key=lambda x: x[1], reverse=True)[:10]
-    logger.info("Top 10 features importantes (Random Forest) :")
+    logger.info("Top 10 features importantes (XGBoost) :")
     for feat, imp in top_features:
         logger.info(f"  {feat:35s} : {imp:.4f}")
 
     return {
-        "best_model_name": best_name,
-        "best_model":      best["model"],
-        "best_accuracy":   best["accuracy"],
-        "best_report":     best["report"],
+        "best_model_name": "xgboost",
+        "best_model":      xgb,
+        "best_accuracy":   xgb_acc,
+        "best_report":     xgb_report,
         "label_encoder":   le,
         "feature_names":   feature_names,
-        "all_results":     {k: {"accuracy": v["accuracy"], "report": v["report"]}
-                            for k, v in results.items()},
+        "all_results":     {"xgboost": {"accuracy": xgb_acc, "report": xgb_report}},
         "top_features":    top_features,
     }
 

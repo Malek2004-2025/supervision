@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prévisualisation - Alarme classifiée</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #f3f4f6;
+      font-family: Segoe UI, sans-serif;
+    }
+    .mail {
+      max-width: 860px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.08);
+      overflow: hidden;
+    }
+    .subject {
+      background: #fff7ed;
+      color: #9a3412;
+      border-bottom: 1px solid #fed7aa;
+      padding: 14px 18px;
+      font-weight: 700;
+    }
+    pre {
+      margin: 0;
+      padding: 18px;
+      white-space: pre-wrap;
+      font-family: Segoe UI, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #111827;
+    }
+  </style>
+</head>
+<body>
+  <div class="mail">
+    <div class="subject">⚠️ AVERTISSEMENT — M01246_OVERHEAT — RG250</div>
+    <pre>SUPERVISION RG250 — AVERTISSEMENT (criticité prédite)
+=====================================
+
+Machine      : RG250
+Alarme       : M01246_OVERHEAT
+Heure        : 12/05/2026 15:04:37
+Criticité    : 1 (0=INFO, 1=AVERTISSEMENT, 2=CRITIQUE)
+État machine : EN_PRODUCTION
+Confiance : 86% correcte
+
+RECOMMANDATION : Surveiller cette alarme et anticiper si la situation se dégrade.
+
+---
+Notification automatique — Supervision RG250</pre>
+  </div>
+</body>
+</html>

@@ -6,7 +6,7 @@ Rôle:
     via smtp_client selon le type d'alerte.
 
 Fonctionnalités principales:
-    - Déclencheur ALARM_CRITICAL : predicted_criticality = 2
+    - Déclencheurs ALARM_CRITICAL / ALARM_WARNING : predicted_criticality = 2 ou 1
     - Déclencheur OEE_LOW : OEE < OEE_ALERT_THRESHOLD
     - Déclencheur SHIFT_SUMMARY : fin de shift depuis t_shift_summary
     - Anti-spam : délai minimum entre deux emails du même type
@@ -16,19 +16,22 @@ Points d'implémentation clés:
     - notify_oee() appelé depuis oee_calculator après chaque calcul SHIFT
     - notify_shift_summary() appelé depuis shift_summarizer après INSERT
     - Anti-spam via _last_sent dict — un email par type par heure minimum
-    - Destinataire unique : EMAIL_SUPERVISEUR depuis settings
+    - Destinataires : utilisateurs connectés depuis t_sessions
     - Utilise smtp_client singleton et template_builder singleton
 """
 
 import logging
 from datetime import datetime, timedelta
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
-from app.core.config import settings
 from app.smtp.smtp_client import smtp_client
 from app.smtp.template_builder import template_builder
+from app.smtp.session_service import get_connected_emails
 
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from app.prediction.base_scenario import PredictionResult
 
 # Délai minimum entre deux emails du même type
 ANTI_SPAM_DELAY = timedelta(minutes=60)
@@ -40,11 +43,11 @@ class TriggerManager:
     """
 
     def __init__(self):
-        # Dernière heure d'envoi par type de déclencheur
         self._last_sent: Dict[str, Optional[datetime]] = {
             "ALARM_CRITICAL": None,
-            "OEE_LOW":        None,
-            "SHIFT_SUMMARY":  None,
+            "ALARM_WARNING": None,
+            "OEE_LOW": None,
+            "SHIFT_SUMMARY": None,
         }
 
     def notify_alarm(
@@ -52,241 +55,94 @@ class TriggerManager:
         obj: Dict[str, Any],
         trigger_ref_id: Optional[int] = None,
     ) -> None:
-        """
-        Appelé depuis main.py après classification ML.
-        Déclenche un email si predicted_criticality = 2.
-
-        Args:
-            obj            : objet classifié depuis le pipeline
-            trigger_ref_id : id dans t_events après insertion
-        """
-        if obj.get("predicted_criticality") != 2:
+        pc = obj.get("predicted_criticality")
+        if pc not in (1, 2):
             return
 
-        if not self._can_send("ALARM_CRITICAL"):
-            logger.debug("[TRIGGER] ALARM_CRITICAL anti-spam — ignoré")
+        trigger_key = "ALARM_CRITICAL" if pc == 2 else "ALARM_WARNING"
+        if not self._can_send(trigger_key):
+            logger.debug("[TRIGGER] %s anti-spam — ignoré", trigger_key)
             return
 
-        timestamp = datetime.fromisoformat(obj["timestamp"]) \
-            if isinstance(obj["timestamp"], str) else obj["timestamp"]
+        raw_timestamp = obj.get("timestamp")
+        if isinstance(raw_timestamp, str):
+            timestamp = datetime.fromisoformat(raw_timestamp)
+        elif isinstance(raw_timestamp, datetime):
+            timestamp = raw_timestamp
+        else:
+            timestamp = datetime.now()
 
-        subject, body = template_builder.build_alarm_critical(
+        subject, body_html = template_builder.build_alarm_ml_classification(
             event_code=obj.get("event_code", "INCONNU"),
-            tag_plc=obj.get("tag", ""),
             timestamp=timestamp,
-            predicted_criticality=obj.get("predicted_criticality", 2),
-            classification_method=obj.get("classification_method", ""),
+            predicted_criticality=int(pc),
             machine_state=obj.get("features_metadata", {}).get("machine_state"),
+            prediction_confidence=obj.get("prediction_confidence"),
+            alarm_name=obj.get("alarm_name"),
         )
 
-        sent = smtp_client.send(
-            trigger_type="ALARM_CRITICAL",
-            trigger_ref_id=trigger_ref_id,
-            recipient_email=settings.EMAIL_SUPERVISEUR,
-            subject=subject,
-            body_text=body,
-        )
-
-        if sent:
-            self._last_sent["ALARM_CRITICAL"] = datetime.now()
-
-    def notify_oee(
-        self,
-        oee: float,
-        disponibilite: float,
-        performance: float,
-        qualite: float,
-        shift: str,
-        trigger_ref_id: Optional[int] = None,
-    ) -> None:
-        """
-        Appelé depuis oee_calculator après chaque calcul SHIFT.
-        Déclenche un email si OEE < OEE_ALERT_THRESHOLD.
-
-        Args:
-            oee            : valeur OEE calculée
-            disponibilite  : disponibilité calculée
-            performance    : performance calculée
-            qualite        : qualité calculée
-            shift          : shift courant
-            trigger_ref_id : id dans t_oee après insertion
-        """
-        if oee >= settings.OEE_ALERT_THRESHOLD:
+        recipients = get_connected_emails()
+        if not recipients:
+            logger.warning("[TRIGGER] Aucun utilisateur connecté — alerte non envoyée")
             return
+        any_sent = False
+        for recipient in recipients:
+            sent = smtp_client.send(
+                trigger_type=trigger_key,       # ✅ trigger_key
+                trigger_ref_id=trigger_ref_id,  # ✅ trigger_ref_id
+                recipient_email=recipient,
+                subject=subject,
+                body_html=body_html,
+            )
+            any_sent = any_sent or sent
+        if any_sent:
+            self._last_sent[trigger_key] = datetime.now()  # ✅ trigger_key
 
-        if not self._can_send("OEE_LOW"):
-            logger.debug("[TRIGGER] OEE_LOW anti-spam — ignoré")
-            return
-
-        subject, body = template_builder.build_oee_low(
-            oee_value=oee,
-            disponibilite=disponibilite,
-            performance=performance,
-            qualite=qualite,
-            shift=shift,
-            timestamp=datetime.now(),
-        )
-
-        sent = smtp_client.send(
-            trigger_type="OEE_LOW",
-            trigger_ref_id=trigger_ref_id,
-            recipient_email=settings.EMAIL_SUPERVISEUR,
-            subject=subject,
-            body_text=body,
-        )
-
-        if sent:
-            self._last_sent["OEE_LOW"] = datetime.now()
-
-    def notify_shift_summary(
-        self,
-        shift: str,
-        shift_date,
-        summary_text: str,
-        oee: float,
-        nb_arrets: int,
-        temps_arret_minutes: float,
-        count_good_total: int,
-        count_reject_total: int,
-        top_cause_arret: Optional[str],
-        trigger_ref_id: Optional[int] = None,
-    ) -> None:
-        """
-        Appelé depuis shift_summarizer après INSERT dans t_shift_summary.
-        Envoie toujours le résumé de shift — pas d'anti-spam.
-
-        Args:
-            shift              : label shift (MATIN, SOIR, NUIT)
-            shift_date         : date du shift
-            summary_text       : texte narratif généré par Claude
-            oee                : OEE du shift
-            nb_arrets          : nombre d'arrêts
-            temps_arret_minutes: durée totale arrêts
-            count_good_total   : cartons bons
-            count_reject_total : cartons rejetés
-            top_cause_arret    : cause principale arrêt
-            trigger_ref_id     : id dans t_shift_summary
-        """
-        subject, body = template_builder.build_shift_summary(
-            shift=shift,
-            shift_date=shift_date,
-            summary_text=summary_text,
-            oee=oee,
-            nb_arrets=nb_arrets,
-            temps_arret_minutes=temps_arret_minutes,
-            count_good_total=count_good_total,
-            count_reject_total=count_reject_total,
-            top_cause_arret=top_cause_arret,
-        )
-
-        sent = smtp_client.send(
-            trigger_type="SHIFT_SUMMARY",
-            trigger_ref_id=trigger_ref_id,
-            recipient_email=settings.EMAIL_SUPERVISEUR,
-            subject=subject,
-            body_text=body,
-        )
-
-        if sent:
-            self._last_sent["SHIFT_SUMMARY"] = datetime.now()
-            logger.info(f"[TRIGGER] Résumé shift {shift} envoyé")
-
-    def notify_predictive_alert(
-        self,
-        module_id: str,
-        severity: str,
-        anomaly_type: str,
-        message: str,
-        metrics: Dict[str, Any],
-        alert_id: int,
-        machine_id: str,
-        incident_id: Optional[int] = None,
-    ) -> None:
-        """
-        Envoie un email pour une alerte prédictive WARNING/CRITICAL.
-        """
-        trigger_type = f"PREDICTIVE_{module_id}_{anomaly_type}"
-        if not self._can_send(trigger_type):
-            logger.debug("[TRIGGER] %s anti-spam — ignoré", trigger_type)
-            return
-
-        base_url = "http://localhost:8000"
-        incident_url = (
-            f"{base_url}/incidents/{incident_id}"
-            if incident_id is not None
-            else f"{base_url}/incidents"
-        )
-
-        subject, body = template_builder.build_predictive_alert(
-            module_id=module_id,
-            severity=severity,
-            anomaly_type=anomaly_type,
-            message=message,
-            alert_id=alert_id,
-            machine_id=machine_id,
-            incident_url=incident_url,
-            metrics=metrics,
-        )
-
-        recipient = settings.EMAIL_SUPERVISEUR
-        if not recipient:
-            logger.warning("[TRIGGER] EMAIL_SUPERVISEUR vide — predictive alert non envoyée")
-            return
-
-        sent = smtp_client.send(
-            trigger_type=trigger_type,
-            trigger_ref_id=alert_id,
-            recipient_email=recipient,
-            subject=subject,
-            body_text=body,
-        )
-
-        if sent:
-            self._last_sent[trigger_type] = datetime.now()
 
     def notify_prediction(
         self,
         prediction_id: int,
-        subject: str,
-        body_text: str,
+        subject: Optional[str] = None,
+        body_text: Optional[str] = None,
+        prediction: Optional["PredictionResult"] = None,
     ) -> None:
-        """
-        Envoie un email pour une alerte prédictive CRITICAL depuis alert_manager.
-
-        Args:
-            prediction_id : id de la ligne dans t_predictions
-            subject       : sujet de l'email
-            body_text     : corps de l'email
-        """
         trigger_type = f"PREDICTIVE_ALERT_{prediction_id}"
         if not self._can_send(trigger_type):
             logger.debug("[TRIGGER] Alerte prédictive anti-spam — ignorée")
             return
 
-        recipient = settings.EMAIL_SUPERVISEUR
-        if not recipient:
-            logger.warning("[TRIGGER] EMAIL_SUPERVISEUR vide — alerte prédictive non envoyée")
+        if prediction is not None:
+            subject, body_html = template_builder.build_predictive_alert_html(
+                prediction,
+                f"PRED-{prediction_id}",
+            )
+        else:
+            if subject is None or body_text is None:
+                logger.warning(
+                    "[TRIGGER] subject/body_text manquants sans PredictionResult — alerte non envoyée"
+                )
+                return
+            body_html = template_builder.plain_text_to_html_email(body_text)
+
+        recipients = get_connected_emails()
+        if not recipients:
+            logger.warning("[TRIGGER] Aucun utilisateur connecté — alerte non envoyée")
             return
-
-        sent = smtp_client.send(
-            trigger_type=trigger_type,
-            trigger_ref_id=prediction_id,
-            recipient_email=recipient,
-            subject=subject,
-            body_text=body_text,
-        )
-
-        if sent:
-            self._last_sent[trigger_type] = datetime.now()
+        any_sent = False
+        for recipient in recipients:
+            sent = smtp_client.send(
+                trigger_type=trigger_type,      # ✅ trigger_type
+                trigger_ref_id=prediction_id,   # ✅ prediction_id
+                recipient_email=recipient,
+                subject=subject,
+                body_html=body_html,
+            )
+            any_sent = any_sent or sent
+        if any_sent:
+            self._last_sent[trigger_type] = datetime.now()  # ✅ trigger_type
             logger.info(f"[TRIGGER] Alerte prédictive {prediction_id} envoyée")
 
     def _can_send(self, trigger_type: str) -> bool:
-        """
-        Vérifie si le délai anti-spam est écoulé pour ce type de déclencheur.
-
-        Returns:
-            True si l'envoi est autorisé, False sinon.
-        """
         last = self._last_sent.get(trigger_type)
         if last is None:
             return True

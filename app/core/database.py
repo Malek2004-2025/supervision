@@ -1,4 +1,5 @@
 """
+app.core.database.py
 Gestionnaire de connexion SQL Server - Accès au référentiel.
 
 Rôle:

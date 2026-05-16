@@ -1,4 +1,5 @@
 """
+ml.model_loader.py
 Chargeur de modèle ML - Gestion cycle de vie modèle.
 
 Rôle:

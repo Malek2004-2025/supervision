@@ -1,4 +1,5 @@
 """
+app/validation/duplicate_detector.py :
 Détecteur de doublons - Élimination duplicata identiques.
 
 Rôle:

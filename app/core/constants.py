@@ -1,3 +1,4 @@
+#app/core/constants.py
 TYPE_RANGES: dict = {
     'BOOL': (0, 1),
     'INT': (-32768, 32767),
