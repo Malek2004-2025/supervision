@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 class MLClassifier:
     """
     Classifie criticité événements
-    Règles directes + Random Forest
+    Règles directes + modèle ML (Random Forest ou XGBoost)
     """
 
     def __init__(self):
@@ -113,7 +113,7 @@ class MLClassifier:
                 # Features incomplètes → fallback
                 return self._fallback_prediction(obj)
 
-            # Prédiction Random Forest
+            # Prédiction ML (Random Forest ou XGBoost selon le modèle chargé)
             try:
                 # OOD Guard check (3-layer): if it flags the vector, skip ML and mark for HITL
                 try:
@@ -133,7 +133,8 @@ class MLClassifier:
 
                 obj['predicted_criticality'] = int(prediction)
                 obj['prediction_confidence'] = float(confidence)
-                obj['classification_method'] = 'ML_RANDOM_FOREST'
+                model_name = model_loader.get_model_name().upper() or "UNKNOWN"
+                obj['classification_method'] = f'ML_{model_name}'
 
                 self._ml_predictions += 1
 
