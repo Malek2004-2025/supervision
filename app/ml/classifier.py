@@ -133,7 +133,16 @@ class MLClassifier:
 
                 obj['predicted_criticality'] = int(prediction)
                 obj['prediction_confidence'] = float(confidence)
-                obj['classification_method'] = 'ML_RANDOM_FOREST'
+
+                # Reflect the actual model type used for prediction
+                _MODEL_TYPE_NAMES = {
+                    'RandomForestClassifier': 'ML_RANDOM_FOREST',
+                    'XGBClassifier':          'ML_XGBOOST',
+                }
+                model_type = type(model).__name__
+                obj['classification_method'] = _MODEL_TYPE_NAMES.get(
+                    model_type, f'ML_{model_type.upper()}'
+                )
 
                 self._ml_predictions += 1
 
