@@ -60,7 +60,10 @@ class EmbrayageMandrin(BaseScenario):
         self._last_trip_state = False
         # Timestamp de la dernière alerte émise
         self._last_alert_time: Optional[datetime] = None
-        self.embrayage_trip_rate_trend = None
+        self.freq_embrayage_mandrin_1h = None
+        self.freq_embrayage_mandrin_8h = None
+        self.mtbf_ratio_embrayage_mandrin = None
+        self.correlation_embrayage_chargement = None
 
     def is_active(self, cache) -> bool:
         """Toujours actif (surveillance embrayage)."""
@@ -150,6 +153,8 @@ class EmbrayageMandrin(BaseScenario):
         freq_8h = self._compute_frequency(self.WINDOW_HOURS)
         # Règle urgence: 3 déclenchements en 1h
         freq_1h = self._compute_frequency(self.URGENT_WINDOW_HOURS)
+        self.freq_embrayage_mandrin_1h = float(freq_1h)
+        self.freq_embrayage_mandrin_8h = float(freq_8h)
 
         if len(self._trip_timestamps) >= 2:
             points = list(self._trip_timestamps)
@@ -157,13 +162,14 @@ class EmbrayageMandrin(BaseScenario):
             y = list(range(len(points)))
             try:
                 slope, _, _, _, _ = stats.linregress(x, y)
-                self.embrayage_trip_rate_trend = slope
             except Exception:
-                self.embrayage_trip_rate_trend = None
+                pass
 
         # Règle MTBF
         mtbf_recent = self._compute_mtbf(self.MTBF_WINDOW_DAYS)
         mtbf_historical = self._compute_mtbf(self.MTBF_HISTORY_DAYS)
+        if mtbf_recent is not None and mtbf_historical is not None and mtbf_historical > 0:
+            self.mtbf_ratio_embrayage_mandrin = mtbf_recent / mtbf_historical
 
         severity = None
         message_parts = []
@@ -205,9 +211,13 @@ class EmbrayageMandrin(BaseScenario):
         fail_rate_l2 = self._get_fail_rate_from_cache(cache, "L2")
         if fail_rate_l1 is not None and fail_rate_l1 > 1.0:   # >1% de taux d'échec
             is_correlated = True
+            self.correlation_embrayage_chargement = fail_rate_l1
             message_parts.append(f"Taux échec chargement L1 élevé ({fail_rate_l1:.1f}%)")
         if fail_rate_l2 is not None and fail_rate_l2 > 1.0:
             is_correlated = True
+            self.correlation_embrayage_chargement = max(
+                self.correlation_embrayage_chargement or 0.0, fail_rate_l2
+            )
             message_parts.append(f"Taux échec chargement L2 élevé ({fail_rate_l2:.1f}%)")
 
         message = "⚠️ EMRAYAGE MANDIN - " + " | ".join(message_parts)

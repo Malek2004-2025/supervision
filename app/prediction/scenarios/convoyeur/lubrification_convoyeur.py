@@ -67,8 +67,9 @@ class LubrificationConvoyeur(BaseScenario):
         self._consecutive_bad_cycles = 0
         # Dernière alerte (timestamp)
         self._last_alert_time: Optional[datetime] = None
-        self.conv_lube_alarm_active = None
-        self.conv_hours_since_last_lube = None
+        # Features ML
+        self.regularite_cycle_lubrification = None
+        self.nb_coupures_confirmation = None
 
     def is_active(self, cache) -> bool:
         """Actif si machine en production (M00175 = 1)."""
@@ -135,15 +136,20 @@ class LubrificationConvoyeur(BaseScenario):
             # Réinitialiser compteur pour le prochain cycle
             self._current_cycle_faults = 0
 
+            # Exposer nb_coupures_confirmation = cumul des coupures du dernier cycle terminé
+            self.nb_coupures_confirmation = float(
+                self._cycle_fault_counts[-1] if self._cycle_fault_counts else 0
+            )
+
             # Vérification de régularité des cycles
             if len(self._lube_end_times) >= 2:
-                # Calculer l'intervalle entre les deux derniers cycles
                 last_cycle = self._lube_end_times[-2]
                 this_cycle = self._lube_end_times[-1]
                 interval_min = (this_cycle - last_cycle).total_seconds() / 60.0
-                # Lire la consigne R00107
                 set_interval = self._read_float(cache, self.TAG_PAUSE_TIME_SET)
                 if set_interval is not None and set_interval > 0:
+                    # regularite : ratio intervalle_mesuré / consigne (1.0 = parfait)
+                    self.regularite_cycle_lubrification = interval_min / set_interval
                     if interval_min > set_interval * (1 + self.CYCLE_TOLERANCE):
                         severity = "WARNING"
                         msg = (f"Cycle de lubrification anormal : intervalle {interval_min:.1f} min "
@@ -178,7 +184,7 @@ class LubrificationConvoyeur(BaseScenario):
 
             # Vérification si plus de 500h depuis dernier remplissage
             if self._refill_initialized and (hours - self._last_refill_hours) > self.HOURS_SINCE_REFILL_WARNING:
-                self.conv_hours_since_last_lube = hours - self._last_refill_hours
+                pass  # non requise comme feature ML
                 severity = "WARNING"
                 msg = (f"Réservoir lubrifiant : plus de {self.HOURS_SINCE_REFILL_WARNING} h "
                        f"depuis dernier remplissage ({self._last_refill_hours:.1f} h) → vidange recommandée")
@@ -199,7 +205,7 @@ class LubrificationConvoyeur(BaseScenario):
         # On peut compter le nombre d'occurrences sur fenêtre glissante
         # Pour simplifier, on lit le bit et on stocke dans un historique si front montant
         lube_alarm = self._read_bool(cache, self.TAG_LUBE_ALARM)
-        self.conv_lube_alarm_active = 1.0 if lube_alarm else 0.0
+        pass  # non requise comme feature ML
         if not hasattr(self, '_last_alarm_state'):
             self._last_alarm_state = False
         if lube_alarm and not self._last_alarm_state:

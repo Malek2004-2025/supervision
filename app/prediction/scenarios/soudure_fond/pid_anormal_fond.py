@@ -67,6 +67,9 @@ class PidAnormalFond(BaseScenario):
         self.fond_bottom2_zscore = None
         self.fond_pid_bottom1_std_30min = None
         self.fond_pid_bottom2_std_30min = None
+        # Features ML agrégées
+        self.max_zscore_pid_fond = None
+        self.baseline_pid_fond = None
 
         for zone, _, _, _ in self.ZONES:
             self._pid_history[zone] = deque(maxlen=5000)
@@ -175,13 +178,19 @@ class PidAnormalFond(BaseScenario):
 
             # Calcul du Z-score instantané
             if self._learned_std[zone] < 0.1:
-                continue  # pas de variation significative
+                continue
             zscore = (pid - self._learned_mean[zone]) / self._learned_std[zone]
             if zone.startswith("Bottom1"):
                 self.fond_bottom1_zscore = zscore
             elif zone.startswith("Bottom2"):
                 self.fond_bottom2_zscore = zscore
-            # Stocker dans fenêtre de confirmation
+
+            # Agrégation ML
+            if self.max_zscore_pid_fond is None or zscore > self.max_zscore_pid_fond:
+                self.max_zscore_pid_fond = zscore
+            if self._learning_done[zone]:
+                if self.baseline_pid_fond is None or self._learned_mean[zone] > self.baseline_pid_fond:
+                    self.baseline_pid_fond = self._learned_mean[zone]
             self._zscore_window[zone].append(zscore)
 
             # Moyenne du Z-score sur la fenêtre de confirmation

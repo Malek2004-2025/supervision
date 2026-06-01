@@ -44,11 +44,13 @@ from app.features.state_manager import state_manager
 from app.features.occurrence_tracker import occurrence_tracker
 from app.features.alarm_tracker import alarm_tracker
 from app.features.history_manager import history_manager
+from app.features.tag_history_manager import tag_history_manager
 from app.features.feature_assembler import feature_assembler
 
 from app.ml.model_loader import model_loader
 from app.ml.classifier import ml_classifier
 
+from app.prediction.scenario_runner import scenario_runner
 from app.writer.router import route
 from app.writer.batch_manager import batch_manager
 from app.oee.state_tracker import state_tracker
@@ -57,6 +59,7 @@ from app.oee.calcul_trs import trs_calculator
 from app.oee.shift_summarizer import shift_summarizer
 from app.oee.reliability_calculator import reliability_calculator
 from app.smtp.trigger_manager import trigger_manager
+from app.monitor_router import router as monitor_router
 from app.chat.chat_router import router as chat_router
 from app.oee.arrets_router import router as arrets_router
 from app.oee.reliability_router import router as reliability_router
@@ -92,6 +95,7 @@ app.include_router(chat_router)
 app.include_router(arrets_router)
 app.include_router(reliability_router)
 app.include_router(supervisor_router)
+app.include_router(monitor_router)
 
 @app.get("/")
 def index():
@@ -132,6 +136,12 @@ async def acquisition_loop():
     else:
         event_code_mapper.load_from_dict(reader.event_codes)
         logger.warning("[INIT] Modèle ML non chargé — fallback actif")
+
+    scenario_runner.load_scenarios()
+
+    # Préchargement XGBoost au démarrage
+    from app.ml.xgboost_guard import xgboost_guard
+    xgboost_guard._load_artifacts()
 
     logger.info("[INIT] Démarrage de la boucle d'acquisition")
 
@@ -281,6 +291,8 @@ async def acquisition_loop():
                 f"{len(classified_objects)} objets classifiés"
             )
 
+            await scenario_runner.tick(cache_manager, tag_history_manager, "RG250")
+
             # ÉTAPE 3D — Routage + écriture SQL
             for classified_obj in classified_objects:
                 route(classified_obj)
@@ -296,6 +308,11 @@ async def acquisition_loop():
             reliability_calculator.tick()
 
             for classified_obj in classified_objects:
+                logger.info(
+                    f"[ALERT_DEBUG] before notify_alarm | "
+                    f"event_code={classified_obj.get('event_code')} | "
+                    f"predicted_criticality={classified_obj.get('predicted_criticality')}"
+                )
                 trigger_manager.notify_alarm(classified_obj)
 
             # Log sample toutes les 10 cycles

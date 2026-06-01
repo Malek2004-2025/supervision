@@ -778,7 +778,7 @@ class QueryEngine:
         schema: str,
     ) -> List[Dict[str, Any]]:
         """
-        Génère une requête SQL via Claude et l'exécute.
+        Génère une requête SQL via groq et l'exécute.
         Fallback pour les questions hors liste des 61 intentions.
         """
         prompt = f"""

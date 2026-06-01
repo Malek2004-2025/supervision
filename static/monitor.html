@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor RG250</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #eef3f8;
+      --panel: #ffffff;
+      --panel-alt: #f8fbff;
+      --text: #10233f;
+      --muted: #6a7c95;
+      --line: #d9e2ee;
+      --blue: #155bd5;
+      --blue-2: #0d3c86;
+      --gold: #b7770d;
+      --red: #c0392b;
+      --green: #2e7d32;
+      --shadow: 0 8px 30px rgba(16, 35, 63, 0.08);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'DM Sans', sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(21, 91, 213, 0.10), transparent 28%),
+        radial-gradient(circle at top right, rgba(183, 119, 13, 0.10), transparent 30%),
+        var(--bg);
+      min-height: 100vh;
+    }
+
+    .shell {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .hero {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: end;
+      margin-bottom: 20px;
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(30px, 4vw, 52px);
+      letter-spacing: -0.04em;
+      line-height: 0.95;
+    }
+
+    .title-wrap p {
+      margin: 10px 0 0;
+      color: var(--muted);
+      max-width: 760px;
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      color: var(--blue-2);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: #31c36c;
+      box-shadow: 0 0 0 0 rgba(49, 195, 108, 0.45);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(49, 195, 108, 0.40); }
+      70% { box-shadow: 0 0 0 14px rgba(49, 195, 108, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(49, 195, 108, 0); }
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      min-height: 520px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-head {
+      padding: 18px 18px 14px;
+      background: linear-gradient(180deg, var(--panel-alt), #fff);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-family: 'Syne', sans-serif;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .card-head .sub {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .card-body {
+      padding: 16px;
+      overflow: auto;
+      flex: 1;
+    }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      margin: 12px 0 0;
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .table th {
+      text-align: left;
+      padding: 10px 10px;
+      position: sticky;
+      top: 0;
+      background: rgba(248, 251, 255, 0.96);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-size: 11px;
+      z-index: 1;
+    }
+
+    .table td {
+      padding: 12px 10px;
+      border-bottom: 1px solid #edf2f7;
+      vertical-align: top;
+      color: var(--text);
+    }
+
+    .table tbody tr:hover { background: #fbfdff; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .b-red { color: var(--red); background: rgba(192, 57, 43, 0.08); }
+    .b-gold { color: var(--gold); background: rgba(183, 119, 13, 0.10); }
+    .b-blue { color: var(--blue); background: rgba(21, 91, 213, 0.10); }
+    .b-green { color: var(--green); background: rgba(46, 125, 50, 0.10); }
+
+    .message {
+      max-width: 380px;
+      line-height: 1.45;
+      color: #3b4d66;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .scores {
+      display: grid;
+      gap: 6px;
+      min-width: 170px;
+    }
+
+    .score-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: #42526b;
+    }
+
+    .score-line strong { color: var(--text); }
+
+    .empty {
+      display: grid;
+      place-items: center;
+      min-height: 280px;
+      color: var(--muted);
+      border: 1px dashed #d8e1ec;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #fff, #fafcff);
+      text-align: center;
+      padding: 24px;
+    }
+
+    .foot {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 1180px) {
+      .grid { grid-template-columns: 1fr; }
+      .card { min-height: auto; }
+      .message { max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="hero">
+      <div class="title-wrap">
+        <h1>Monitor RG250</h1>
+        <p>Vue temps réel pour la démonstration: alarmes Random Forest, alertes prédictives modules, et états OOD détectés.</p>
+      </div>
+      <div class="live-pill"><span class="dot"></span><span id="lastUpdated">Mise à jour en attente…</span></div>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <div class="card-head">
+          <h2>Alarmes classifiées</h2>
+          <div class="sub">10 dernières alarmes depuis <strong>t_events</strong></div>
+        </div>
+        <div class="card-body">
+          <div id="alarmsEmpty" class="empty">Chargement des alarmes classifiées…</div>
+          <table id="alarmsTable" class="table" style="display:none;">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Event</th>
+                <th>Criticité</th>
+                <th>Classement</th>
+                <th>Contexte</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Alertes prédictives</h2>
+          <div class="sub">Depuis <strong>t_predictions</strong></div>
+        </div>
+        <div class="card-body">
+          <div id="predEmpty" class="empty">Chargement des alertes prédictives…</div>
+          <table id="predTable" class="table" style="display:none;">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Scénario</th>
+                <th>Sévérité</th>
+                <th>Score</th>
+                <th>Détails</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>États OOD</h2>
+          <div class="sub">États inconnus depuis <strong>hitl_unknown_states</strong></div>
+        </div>
+        <div class="card-body">
+          <div id="oodEmpty" class="empty">Chargement des états OOD…</div>
+          <table id="oodTable" class="table" style="display:none;">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Raison</th>
+                <th>Message</th>
+                <th>Scores</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="foot">
+      <div>Rafraîchissement automatique toutes les 3 secondes</div>
+      <div id="statusLine">API: http://localhost:8000</div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = window.location.origin;
+
+    const fmt = (value) => {
+      if (value === null || value === undefined || value === '') return '—';
+      return String(value);
+    };
+
+    const fmtScore = (value, digits = 3) => {
+      if (value === null || value === undefined || value === '') return '—';
+      const num = Number(value);
+      return Number.isFinite(num) ? num.toFixed(digits) : String(value);
+    };
+
+    const severityBadge = (sev) => {
+      const s = String(sev || '').toUpperCase();
+      if (s.includes('CRIT')) return '<span class="badge b-red">CRITICAL</span>';
+      if (s.includes('WARN')) return '<span class="badge b-gold">WARNING</span>';
+      if (s.includes('INFO')) return '<span class="badge b-blue">INFO</span>';
+      return '<span class="badge b-blue">' + fmt(sev) + '</span>';
+    };
+
+    const showTable = (tableId, emptyId, hasRows) => {
+      document.getElementById(tableId).style.display = hasRows ? 'table' : 'none';
+      document.getElementById(emptyId).style.display = hasRows ? 'none' : 'grid';
+    };
+
+    function renderAlarms(rows) {
+      const tbody = document.querySelector('#alarmsTable tbody');
+      tbody.innerHTML = rows.map((row) => `
+        <tr>
+          <td>${fmt(row.timestamp)}</td>
+          <td><strong>${fmt(row.event_code)}</strong><div style="color:#74839a;font-size:12px;margin-top:4px;">${fmt(row.tag_plc)} · ${fmt(row.event_type)}</div></td>
+          <td>${severityBadge(row.severity)}</td>
+          <td>${fmt(row.predicted_criticality)}</td>
+          <td>
+            <div class="scores">
+              <div class="score-line"><span>Method</span><strong>${fmt(row.classification_method)}</strong></div>
+              <div class="score-line"><span>Shift</span><strong>${fmt(row.shift)}</strong></div>
+              <div class="score-line"><span>Valeur</span><strong>${fmt(row.valeur)}</strong></div>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+      showTable('alarmsTable', 'alarmsEmpty', rows.length > 0);
+    }
+
+    function renderPredictions(rows) {
+      const tbody = document.querySelector('#predTable tbody');
+      tbody.innerHTML = rows.map((row) => `
+        <tr>
+          <td>${fmt(row.timestamp)}</td>
+          <td><strong>${fmt(row.scenario_nom)}</strong><div style="color:#74839a;font-size:12px;margin-top:4px;">${fmt(row.module)} · ${fmt(row.composant)}</div></td>
+          <td>${severityBadge(row.severite)}</td>
+          <td>
+            <div class="scores">
+              <div class="score-line"><span>Niveau</span><strong>${fmt(row.niveau)}</strong></div>
+              <div class="score-line"><span>Tendance</span><strong>${fmtScore(row.tendance, 4)}</strong></div>
+              <div class="score-line"><span>Temps restant</span><strong>${fmt(row.temps_restant_min)} min</strong></div>
+            </div>
+          </td>
+          <td><div class="message">${fmt(row.message)}</div></td>
+        </tr>
+      `).join('');
+      showTable('predTable', 'predEmpty', rows.length > 0);
+    }
+
+    function renderOod(rows) {
+      const tbody = document.querySelector('#oodTable tbody');
+      tbody.innerHTML = rows.map((row) => {
+        const mahal = row.mahalanobis_distance !== undefined && row.mahalanobis_distance !== null ? `${fmtScore(row.mahalanobis_distance, 4)} / ${fmtScore(row.mahalanobis_threshold, 4)}` : '—';
+        const ifScore = row.isolation_forest_score !== undefined && row.isolation_forest_score !== null ? fmtScore(row.isolation_forest_score, 4) : '—';
+        return `
+          <tr>
+            <td>${fmt(row.timestamp)}</td>
+            <td><span class="badge b-gold">${fmt(row.detection_reason)}</span></td>
+            <td><div class="message">${fmt(row.message)}</div></td>
+            <td>
+              <div class="scores">
+                <div class="score-line"><span>Mahalanobis</span><strong>${mahal}</strong></div>
+                <div class="score-line"><span>Isolation Forest</span><strong>${ifScore}</strong></div>
+                <div class="score-line"><span>Status</span><strong>${fmt(row.ood_final_status || row.final_status)}</strong></div>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      showTable('oodTable', 'oodEmpty', rows.length > 0);
+    }
+
+    async function fetchJson(path) {
+      const response = await fetch(`${API_BASE}${path}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    }
+
+    async function refreshAll() {
+      try {
+        const [alarms, predictions, oodStates] = await Promise.all([
+          fetchJson('/monitor/alarms?limit=10'),
+          fetchJson('/monitor/predictions?limit=10'),
+          fetchJson('/monitor/ood-states?limit=10'),
+        ]);
+
+        renderAlarms(Array.isArray(alarms) ? alarms : []);
+        renderPredictions(Array.isArray(predictions) ? predictions : []);
+        renderOod(Array.isArray(oodStates) ? oodStates : []);
+
+        document.getElementById('lastUpdated').textContent = `Dernière mise à jour: ${new Date().toLocaleTimeString('fr-FR')}`;
+        document.getElementById('statusLine').textContent = `Données chargées depuis ${API_BASE}`;
+      } catch (error) {
+        document.getElementById('lastUpdated').textContent = 'Erreur de chargement';
+        document.getElementById('statusLine').textContent = `API indisponible: ${error.message}`;
+      }
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 3000);
+  </script>
+</body>
+</html>

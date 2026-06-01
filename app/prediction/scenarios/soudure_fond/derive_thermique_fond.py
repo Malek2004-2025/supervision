@@ -66,6 +66,11 @@ class DeriveThermiqueFond(BaseScenario):
         self.fond_bottom2_slope_30min = None
         self.fond_temp_minus_setpoint_bottom1 = None
         self.fond_temp_minus_setpoint_bottom2 = None
+        # Features ML agrégées
+        self.max_pente_derive_fond = None
+        self.min_temps_alarme_fond = None
+        self.max_zscore_fond = None
+        self.max_saturation_pid_fond = None
         for zone, _, _, _, _ in self.ZONES:
             self._temp_history[zone] = deque(maxlen=500)
             self._pid_history[zone] = deque(maxlen=500)
@@ -210,6 +215,20 @@ class DeriveThermiqueFond(BaseScenario):
                 self.fond_bottom1_slope_30min = slope
             elif zone.startswith("Bottom2"):
                 self.fond_bottom2_slope_30min = slope
+
+            # Agrégation ML
+            if slope is not None:
+                if self.max_pente_derive_fond is None or slope < self.max_pente_derive_fond:
+                    self.max_pente_derive_fond = slope
+            if time_to_alarm is not None:
+                if self.min_temps_alarme_fond is None or time_to_alarm < self.min_temps_alarme_fond:
+                    self.min_temps_alarme_fond = time_to_alarm
+            if zscore is not None:
+                if self.max_zscore_fond is None or zscore < self.max_zscore_fond:
+                    self.max_zscore_fond = zscore
+            if pid_avg is not None:
+                if self.max_saturation_pid_fond is None or pid_avg > self.max_saturation_pid_fond:
+                    self.max_saturation_pid_fond = pid_avg
 
             severity, reason = self._determine_severity(slope, pid_avg, time_to_alarm, zscore)
             if severity is None:

@@ -68,9 +68,10 @@ class DeriveFlowmetre(BaseScenario):
         self._variances: Dict[int, Deque[float]] = {}
         # Pour moyenne glissante historique (dérive lente)
         self._moving_means: Dict[int, Deque[float]] = {}
-        self.flowmetre_d_delta_std = None
-        self.flowmetre_d_trend_slope = None
-        self.flowmetre_interline_variance_ratio = None
+        self.max_ecart_cycle = None
+        self.max_zscore_debitmetre = None
+        self.max_variance_glissante = None
+        self.ratio_variance_inter_doseurs = None
 
         for idx in range(len(self.DOSEURS)):
             self._last_start_state[idx] = False
@@ -207,7 +208,10 @@ class DeriveFlowmetre(BaseScenario):
                 self._delta_timestamps[idx].append(t_feedback)
                 self._store_delta_feature(tag_history, idx, delta, t_feedback)
                 if len(self._deltas[idx]) >= 2:
-                    self.flowmetre_d_delta_std = float(np.std(list(self._deltas[idx])))
+                    std_val = float(np.std(list(self._deltas[idx])))
+                    # max_ecart_cycle = max |delta| observé
+                    if self.max_ecart_cycle is None or abs(delta) > abs(self.max_ecart_cycle):
+                        self.max_ecart_cycle = delta
 
                 self._logger.debug(f"Doseur {idx} fin cycle: compteur={compteur}, consigne={consigne}, delta={delta:.2f}")
                 self._pending[idx] = None
@@ -215,6 +219,9 @@ class DeriveFlowmetre(BaseScenario):
                 # ---- Étape 2 : Z-score et anomalie ponctuelle ----
                 deltas_list = list(self._deltas[idx])
                 z = self._compute_zscore(deltas_list[:-1], delta) if len(deltas_list) > 1 else None
+                if z is not None:
+                    if self.max_zscore_debitmetre is None or z > self.max_zscore_debitmetre:
+                        self.max_zscore_debitmetre = z
                 if z is not None and z > self.ZSCORE_THRESHOLD:
                     self._consecutive_exceed[idx] += 1
                 else:
@@ -240,11 +247,12 @@ class DeriveFlowmetre(BaseScenario):
                     current_var = np.var(var_window)
                     self._variances[idx].append(current_var)
                     self._store_variance_feature(tag_history, idx, current_var, t_feedback)
+                    if self.max_variance_glissante is None or current_var > self.max_variance_glissante:
+                        self.max_variance_glissante = current_var
 
                     if len(self._variances[idx]) >= self.TREND_REGRESSION_POINTS:
                         var_list = list(self._variances[idx])
                         slope, _, p_value = self._linear_regression(var_list)
-                        self.flowmetre_d_trend_slope = slope
                         initial_var = var_list[0] if var_list else current_var
                         if (slope > 0 and p_value < 0.05 and
                             current_var > self.INSTABILITY_RATIO * initial_var):
@@ -328,7 +336,7 @@ class DeriveFlowmetre(BaseScenario):
             variances = [v for _, v in doseur_variances]
             median_var = np.median(variances)
             for idx, var_val in doseur_variances:
-                self.flowmetre_interline_variance_ratio = (var_val / median_var) if median_var > 0 else None
+                self.ratio_variance_inter_doseurs = (var_val / median_var) if median_var > 0 else None
                 if var_val > self.INTER_DOSEUR_MEDIAN_RATIO * median_var and median_var > 0:
                     composant = self.DOSEURS[idx][-1]
                     alert = self._build_result(

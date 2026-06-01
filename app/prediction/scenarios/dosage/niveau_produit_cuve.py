@@ -58,8 +58,8 @@ class NiveauProduitCuve(BaseScenario):
         # Horodatage de la dernière alerte émise (anti-spam)
         self._last_alert_time: Optional[datetime] = None
         self._level_history: Deque[Tuple[datetime, float]] = deque(maxlen=500)
-        self.cuve_level_current = None
-        self.cuve_level_slope = None
+        self.temps_restant_cuve = None
+        self.consommation_instantanee = None
 
     def is_active(self, cache) -> bool:
         """
@@ -149,8 +149,6 @@ class NiveauProduitCuve(BaseScenario):
             self._logger.debug("Niveau ou seuil manquant")
             return None
 
-        self.cuve_level_current = level
-
         # 3. Si niveau déjà sous le seuil, inutile de calculer (déjà critique)
         if level <= threshold:
             self._logger.debug(f"Niveau ({level:.1f}%) déjà sous seuil ({threshold:.1f}%)")
@@ -176,6 +174,7 @@ class NiveauProduitCuve(BaseScenario):
         if consumption is None or consumption <= self.MIN_CONSUMPTION_L_MIN:
             self._logger.debug("Consommation nulle ou insuffisante")
             return None
+        self.consommation_instantanee = consumption
 
         if len(self._level_history) >= 2:
             x = [(ts - self._level_history[0][0]).total_seconds() / 60.0 for ts, _ in self._level_history]
@@ -183,14 +182,11 @@ class NiveauProduitCuve(BaseScenario):
             try:
                 from scipy import stats
                 slope, _, _, _, _ = stats.linregress(x, y)
-                self.cuve_level_slope = slope
             except Exception:
-                self.cuve_level_slope = None
+                pass
 
-        # 7. Volume disponible avant seuil (litres)
         level_diff_pct = level - threshold
         if level_diff_pct <= 0:
-            # déjà sous seuil, normalement on a déjà filtré plus tôt
             return None
         remaining_volume_l = (level_diff_pct / 100.0) * self.TANK_CAPACITY_LITERS
 
@@ -199,8 +195,8 @@ class NiveauProduitCuve(BaseScenario):
         else:
             time_remaining_min = remaining_volume_l / consumption
 
-        # Limiter à MAX_TIME_MINUTES
         time_remaining_min = min(time_remaining_min, self.MAX_TIME_MINUTES)
+        self.temps_restant_cuve = time_remaining_min
 
         # 8. Déterminer la sévérité
         if time_remaining_min < self.CRITICAL_MINUTES:

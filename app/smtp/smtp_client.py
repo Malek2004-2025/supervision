@@ -26,7 +26,7 @@ import smtplib
 from datetime import datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from typing import Optional
+from typing import Optional, Union, List
 
 from app.core.config import settings
 from app.core.database import get_connection
@@ -45,9 +45,10 @@ class SMTPClient:
         self,
         trigger_type: str,
         trigger_ref_id: Optional[int],
-        recipient_email: str,
+        recipient_email: Optional[Union[str, List[str]]],
         subject: str,
         body_text: str,
+        html_body_text: Optional[str] = None,
     ) -> bool:
         """
         Envoie un email et persiste le résultat dans t_notifications.
@@ -62,11 +63,17 @@ class SMTPClient:
         Returns:
             True si envoi réussi, False sinon.
         """
+        # Sérialiser la liste de destinataires pour la persistance
+        if isinstance(recipient_email, (list, tuple)):
+            recipient_for_db = ",".join(recipient_email)
+        else:
+            recipient_for_db = recipient_email or ""
+
         # INSERT t_notifications avec statut PENDING
         notification_id = self._insert_notification(
             trigger_type=trigger_type,
             trigger_ref_id=trigger_ref_id,
-            recipient_email=recipient_email,
+            recipient_email=recipient_for_db,
             subject=subject,
             body_text=body_text,
         )
@@ -74,7 +81,7 @@ class SMTPClient:
         # Tentatives d'envoi
         for attempt in range(1, MAX_RETRY + 1):
             try:
-                self._send_smtp(recipient_email, subject, body_text)
+                self._send_smtp(recipient_email, subject, body_text, html_body_text)
 
                 # Succès — UPDATE statut SENT
                 if notification_id:
@@ -86,7 +93,7 @@ class SMTPClient:
 
                 logger.info(
                     f"[SMTP] Email envoyé — trigger={trigger_type} "
-                    f"recipient={recipient_email} attempt={attempt}"
+                    f"recipient={recipient_for_db} attempt={attempt}"
                 )
                 return True
 
@@ -105,16 +112,35 @@ class SMTPClient:
 
         logger.error(
             f"[SMTP] Échec envoi après {MAX_RETRY} tentatives — "
-            f"trigger={trigger_type} recipient={recipient_email}"
+            f"trigger={trigger_type} recipient={recipient_for_db}"
         )
         return False
 
-    def _send_smtp(self, recipient_email: str, subject: str, body_text: str):
-        msg = MIMEMultipart()
+    def _send_smtp(
+        self,
+        recipient_email: Optional[Union[str, List[str]]],
+        subject: str,
+        body_text: str,
+        html_body_text: Optional[str] = None,
+    ):
+        msg = MIMEMultipart("alternative")
         msg["From"] = settings.SMTP_SENDER
-        msg["To"] = recipient_email
+
+        # Supporte recipient_email comme str ou liste/tuple de str
+        if recipient_email is None:
+            recipients: List[str] = []
+            msg["To"] = ""
+        elif isinstance(recipient_email, (list, tuple)):
+            recipients = list(recipient_email)
+            msg["To"] = ", ".join(recipients)
+        else:
+            recipients = [recipient_email]
+            msg["To"] = recipient_email
+
         msg["Subject"] = subject
         msg.attach(MIMEText(body_text, "plain", "utf-8"))
+        if html_body_text:
+            msg.attach(MIMEText(html_body_text, "html", "utf-8"))
 
         with smtplib.SMTP(settings.SMTP_SERVER, settings.SMTP_PORT) as server:
             server.ehlo()
@@ -124,12 +150,14 @@ class SMTPClient:
                 server.ehlo()
                 server.login(settings.SMTP_SENDER, settings.SMTP_PASSWORD)
 
-            # 🔥 IMPORTANT : ENVOI EMAIL
+            # 🔥 IMPORTANT : ENVOI EMAIL — sendmail accepte une liste de recipients
             server.sendmail(
                 settings.SMTP_SENDER,
-                recipient_email,
+                recipients,
                 msg.as_string(),
             )
+
+    
     def _insert_notification(
         self,
         trigger_type: str,

@@ -39,6 +39,7 @@ models/
 # Logs and runtime files
 *.log
 app/core/logs/*.log
+app/core/logs/*
 
 # Local databases and temp files
 *.sqlite

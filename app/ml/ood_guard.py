@@ -11,6 +11,7 @@ Key points:
   called from app.main after model_loader.load_model()
 """
 import logging
+import threading
 from pathlib import Path
 import pickle
 import math
@@ -22,6 +23,10 @@ from app.core.config import settings
 from app.core.database import get_connection
 
 logger = logging.getLogger(__name__)
+
+_recent_lock = threading.Lock()
+_recent_ood_detections: list[dict] = []
+_RECENT_OOD_MAX = 100
 
 
 # Order must match the runtime feature vector used by app.ml.classifier
@@ -202,10 +207,31 @@ class OODGuard:
             conn.commit()
             cursor.close()
             conn.close()
-            return int(row[0]) if row else None
+
+            hitl_id = int(row[0]) if row else None
+
+            with _recent_lock:
+                _recent_ood_detections.insert(0, {
+                    "id": hitl_id,
+                    "timestamp": None,
+                    "detection_reason": result.get("final_status"),
+                    "message": str(result.get("confidence", "")),
+                    "mahalanobis": result.get("mahalanobis"),
+                    "isolation_forest": result.get("isolation_forest"),
+                    "confidence": result.get("confidence"),
+                    "final_status": result.get("final_status"),
+                })
+                del _recent_ood_detections[_RECENT_OOD_MAX:]
+
+            return hitl_id
         except Exception:
             logger.exception("[OODGuard] Failed to insert unknown state into DB")
             return None
+
+
+def get_recent_ood_detections(limit: int = 20) -> list[dict]:
+    with _recent_lock:
+        return [dict(item) for item in _recent_ood_detections[:limit]]
 
 
 # singleton

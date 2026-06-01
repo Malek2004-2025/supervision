@@ -56,6 +56,8 @@ class DeriveRailInferieur(BaseScenario):
         self._last_compute_time: Optional[datetime] = None
         self.rail_position_vs_setpoint = None
         self.rail_position_slope = None
+        # Feature ML
+        self.temps_restant_rail = None
 
     def is_active(self, cache) -> bool:
         """
@@ -185,10 +187,11 @@ class DeriveRailInferieur(BaseScenario):
             marge = distance
 
         if marge <= 0:
-            # Déjà au-delà de la limite (mais alarme pas encore active ?)
             time_to_limit = 0.0
         else:
             time_to_limit = marge / abs(slope)  # minutes
+
+        self.temps_restant_rail = time_to_limit
 
         # 14. Filtrer les prédictions trop lointaines ou trop courtes
         if time_to_limit > self.TIME_MAX_MIN:

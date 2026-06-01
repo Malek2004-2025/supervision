@@ -68,6 +68,11 @@ class DeriveThermiqueSommet(BaseScenario):
         self.sommet_top2_zscore = None
         self.sommet_temp_minus_setpoint_top1 = None
         self.sommet_temp_minus_setpoint_top2 = None
+        # Features ML agrégées
+        self.max_pente_derive_sommet = None
+        self.min_temps_alarme_sommet = None
+        self.max_zscore_sommet = None
+        self.max_saturation_pid_sommet = None
         for zone, _, _, _, _ in self.ZONES:
             self._temp_history[zone] = deque(maxlen=500)
             self._pid_history[zone] = deque(maxlen=500)
@@ -216,6 +221,20 @@ class DeriveThermiqueSommet(BaseScenario):
                 self.sommet_top2_slope_30min = slope
                 self.sommet_top2_pid_avg_15pts = pid_avg
                 self.sommet_top2_zscore = zscore
+
+            # Agrégation ML (max pente = plus négatif, min temps alarme, max zscore, max pid)
+            if slope is not None:
+                if self.max_pente_derive_sommet is None or slope < self.max_pente_derive_sommet:
+                    self.max_pente_derive_sommet = slope
+            if time_to_alarm is not None:
+                if self.min_temps_alarme_sommet is None or time_to_alarm < self.min_temps_alarme_sommet:
+                    self.min_temps_alarme_sommet = time_to_alarm
+            if zscore is not None:
+                if self.max_zscore_sommet is None or zscore < self.max_zscore_sommet:
+                    self.max_zscore_sommet = zscore
+            if pid_avg is not None:
+                if self.max_saturation_pid_sommet is None or pid_avg > self.max_saturation_pid_sommet:
+                    self.max_saturation_pid_sommet = pid_avg
 
             severity, reason = self._determine_severity(slope, pid_avg, time_to_alarm, zscore)
             if severity is None:

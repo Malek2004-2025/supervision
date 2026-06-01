@@ -131,7 +131,7 @@ def train_model(dataset_path: str):
     df['label'] = pd.to_numeric(df['label'], errors='raise').astype(int)
 
     class_counts = df['label'].value_counts()
-    if (class_counts < 2).any():
+    if (class_counts < 2).any(): 
         raise ValueError(
             "Each class must have at least 2 samples for stratified split. "
             f"Current class counts: {class_counts.to_dict()}"

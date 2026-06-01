@@ -27,11 +27,12 @@ from typing import Any, Dict, Optional
 from app.core.config import settings
 from app.smtp.smtp_client import smtp_client
 from app.smtp.template_builder import template_builder
+from app.smtp.session_recipients import get_recipients_from_session
 
 logger = logging.getLogger(__name__)
 
 # Délai minimum entre deux emails du même type
-ANTI_SPAM_DELAY = timedelta(minutes=60)
+ANTI_SPAM_DELAY = timedelta(minutes=2)
 
 
 class TriggerManager:
@@ -51,6 +52,7 @@ class TriggerManager:
         self,
         obj: Dict[str, Any],
         trigger_ref_id: Optional[int] = None,
+        session_id: Optional[str] = None,
     ) -> None:
         """
         Appelé depuis main.py après classification ML.
@@ -70,7 +72,7 @@ class TriggerManager:
         timestamp = datetime.fromisoformat(obj["timestamp"]) \
             if isinstance(obj["timestamp"], str) else obj["timestamp"]
 
-        subject, body = template_builder.build_alarm_critical(
+        subject, body_text, body_html = template_builder.build_alarm_critical(
             event_code=obj.get("event_code", "INCONNU"),
             tag_plc=obj.get("tag", ""),
             timestamp=timestamp,
@@ -79,12 +81,21 @@ class TriggerManager:
             machine_state=obj.get("features_metadata", {}).get("machine_state"),
         )
 
+        # Si session_id fourni, tenter de récupérer la liste des recipients
+        if session_id:
+            recipients = get_recipients_from_session(session_id)
+            logger.debug(f"[TRIGGER] recipients from session {session_id} = {recipients}")
+            recipient_param = recipients or settings.EMAIL_SUPERVISEUR
+        else:
+            recipient_param = settings.EMAIL_SUPERVISEUR
+
         sent = smtp_client.send(
             trigger_type="ALARM_CRITICAL",
             trigger_ref_id=trigger_ref_id,
-            recipient_email=settings.EMAIL_SUPERVISEUR,
+            recipient_email=recipient_param,
             subject=subject,
-            body_text=body,
+            body_text=body_text,
+            html_body_text=body_html,
         )
 
         if sent:
@@ -201,6 +212,7 @@ class TriggerManager:
         alert_id: int,
         machine_id: str,
         incident_id: Optional[int] = None,
+        session_id: Optional[str] = None,
     ) -> None:
         """
         Envoie un email pour une alerte prédictive WARNING/CRITICAL.
@@ -228,15 +240,22 @@ class TriggerManager:
             metrics=metrics,
         )
 
-        recipient = settings.EMAIL_SUPERVISEUR
-        if not recipient:
-            logger.warning("[TRIGGER] EMAIL_SUPERVISEUR vide — predictive alert non envoyée")
+        # Récupérer destinataires depuis la session si fournie
+        if session_id:
+            recipients = get_recipients_from_session(session_id)
+            logger.debug(f"[TRIGGER] recipients from session {session_id} = {recipients}")
+            recipient_param = recipients or settings.EMAIL_SUPERVISEUR
+        else:
+            recipient_param = settings.EMAIL_SUPERVISEUR
+
+        if not recipient_param:
+            logger.warning("[TRIGGER] Aucun destinataire configuré — predictive alert non envoyée")
             return
 
         sent = smtp_client.send(
             trigger_type=trigger_type,
             trigger_ref_id=alert_id,
-            recipient_email=recipient,
+            recipient_email=recipient_param,
             subject=subject,
             body_text=body,
         )
@@ -249,6 +268,7 @@ class TriggerManager:
         prediction_id: int,
         subject: str,
         body_text: str,
+        session_id: Optional[str] = None,
     ) -> None:
         """
         Envoie un email pour une alerte prédictive CRITICAL depuis alert_manager.
@@ -263,15 +283,21 @@ class TriggerManager:
             logger.debug("[TRIGGER] Alerte prédictive anti-spam — ignorée")
             return
 
-        recipient = settings.EMAIL_SUPERVISEUR
-        if not recipient:
-            logger.warning("[TRIGGER] EMAIL_SUPERVISEUR vide — alerte prédictive non envoyée")
+        if session_id:
+            recipients = get_recipients_from_session(session_id)
+            logger.debug(f"[TRIGGER] recipients from session {session_id} = {recipients}")
+            recipient_param = recipients or settings.EMAIL_SUPERVISEUR
+        else:
+            recipient_param = settings.EMAIL_SUPERVISEUR
+
+        if not recipient_param:
+            logger.warning("[TRIGGER] Aucun destinataire configuré — alerte prédictive non envoyée")
             return
 
         sent = smtp_client.send(
             trigger_type=trigger_type,
             trigger_ref_id=prediction_id,
-            recipient_email=recipient,
+            recipient_email=recipient_param,
             subject=subject,
             body_text=body_text,
         )

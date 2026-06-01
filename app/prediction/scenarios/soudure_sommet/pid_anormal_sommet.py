@@ -54,6 +54,9 @@ class PidAnormalSommet(BaseScenario):
         self.sommet_pid_top2_std_30min = None
         self.sommet_temp_minus_setpoint_top1 = None
         self.sommet_temp_minus_setpoint_top2 = None
+        # Features ML agrégées
+        self.max_zscore_pid_sommet = None
+        self.baseline_pid_sommet = None
 
         for zone, _, _, _ in self.ZONES:
             self._pid_history[zone] = deque(maxlen=5000)
@@ -162,6 +165,13 @@ class PidAnormalSommet(BaseScenario):
                 self.sommet_top1_zscore = zscore
             elif zone == "Top2":
                 self.sommet_top2_zscore = zscore
+
+            # Agrégation ML : max zscore et baseline (moyenne apprise maximale = zone la plus active)
+            if self.max_zscore_pid_sommet is None or zscore > self.max_zscore_pid_sommet:
+                self.max_zscore_pid_sommet = zscore
+            if self._learning_done[zone]:
+                if self.baseline_pid_sommet is None or self._learned_mean[zone] > self.baseline_pid_sommet:
+                    self.baseline_pid_sommet = self._learned_mean[zone]
 
             if len(self._zscore_window[zone]) < 5:
                 continue

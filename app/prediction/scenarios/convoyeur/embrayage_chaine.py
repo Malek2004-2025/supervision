@@ -55,8 +55,11 @@ class EmbrayageChaine(BaseScenario):
         self._last_trip_state = False
         # Dernière alerte émise
         self._last_alert_time: Optional[datetime] = None
-        # Dernière valeur d'heures pour déclencher seuils (une fois par seuil)
         self._last_hours_threshold = 0
+        # Features ML
+        self.freq_embrayage_chaine_1h = None
+        self.mtbf_ratio_embrayage_chaine = None
+        self.correlation_lubrification_embrayage = None
 
     def is_active(self, cache) -> bool:
         """Toujours actif (surveillance continue)."""
@@ -125,13 +128,13 @@ class EmbrayageChaine(BaseScenario):
 
         count_8h = self._count_in_window(self.WINDOW_HOURS)
         count_1h = self._count_in_window(self.URGENT_WINDOW_HOURS)
+        self.freq_embrayage_chaine_1h = float(count_1h)
 
         # Règle urgence
         if count_1h >= self.URGENT_COUNT:
             severity = "CRITICAL"
             message_parts.append(f"{count_1h} déclenchements en < {self.URGENT_WINDOW_HOURS}h")
             primary_value = float(count_1h)
-        # Règle seuil 8h
         elif count_8h >= self.CRITICAL_COUNT_THRESHOLD:
             severity = "CRITICAL"
             message_parts.append(f"{count_8h} déclenchements en {self.WINDOW_HOURS}h")
@@ -145,6 +148,7 @@ class EmbrayageChaine(BaseScenario):
         mtbf_7d = self._compute_mtbf(self.MTBF_WINDOW_DAYS)
         mtbf_30d = self._compute_mtbf(self.MTBF_HISTORY_DAYS)
         if mtbf_7d is not None and mtbf_30d is not None and mtbf_30d > 0:
+            self.mtbf_ratio_embrayage_chaine = mtbf_7d / mtbf_30d
             decrease = (mtbf_30d - mtbf_7d) / mtbf_30d
             if decrease >= self.MTBF_DECREASE_RATIO:
                 if severity is None:
@@ -154,6 +158,7 @@ class EmbrayageChaine(BaseScenario):
                     primary_value = mtbf_7d
 
         # Corrélation avec lubrification
+        self.correlation_lubrification_embrayage = 1.0 if lube_delay else 0.0
         if lube_delay and severity is not None:
             message_parts.append("Lubrification en retard (M00786=1) → usure accélérée")
 

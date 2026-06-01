@@ -71,8 +71,10 @@ class EchecChargementMandrin(BaseScenario):
         # Pas besoin d'état intermédiaire car on lit directement à la fin du cycle
         # Dernière alerte
         self._last_alert_time: Optional[datetime] = None
-        self.mandrin_fail_rate_l1 = None
-        self.mandrin_fail_rate_l2 = None
+        self.taux_echec_L1 = None
+        self.taux_echec_L2 = None
+        self.desequilibre_L1_L2 = None
+        self.tendance_echec = None
 
     def is_active(self, cache) -> bool:
         """Actif si machine en production (M00175 = 1)."""
@@ -230,8 +232,19 @@ class EchecChargementMandrin(BaseScenario):
         l2_active = self._is_l2_active(cache)
         rates = {"L1": self._compute_fail_rate("L1"),
                  "L2": self._compute_fail_rate("L2") if l2_active else 0.0}
-        self.mandrin_fail_rate_l1 = rates["L1"]
-        self.mandrin_fail_rate_l2 = rates["L2"]
+        self.taux_echec_L1 = rates["L1"]
+        self.taux_echec_L2 = rates["L2"]
+        # déséquilibre : ratio max/min entre les deux lignes, 0 si non calculable
+        if l2_active and rates["L2"] > 0:
+            self.desequilibre_L1_L2 = rates["L1"] / rates["L2"]
+        elif l2_active and rates["L1"] > 0:
+            self.desequilibre_L1_L2 = rates["L2"] / rates["L1"]
+        else:
+            self.desequilibre_L1_L2 = 0.0
+        # tendance haussière confirmée sur au moins une ligne
+        self.tendance_echec = 1.0 if any(
+            self._detect_trend(ln) for ln in (["L1", "L2"] if l2_active else ["L1"])
+        ) else 0.0
         primary_line = None
         severity = None
         message = ""

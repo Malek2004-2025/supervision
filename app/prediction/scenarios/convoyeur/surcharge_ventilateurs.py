@@ -71,7 +71,9 @@ class SurchargeVentilateurs(BaseScenario):
 
         # Dernière alerte émise (timestamp)
         self._last_alert_time: Optional[datetime] = None
-    self.vent_run_ratio = None
+        # Features ML
+        self.max_freq_declench_ventilateurs = None
+        self.mtbf_ratio_ventilateurs = None
 
     def _get_names(self) -> List[str]:
         """Retourne la liste des noms des ventilateurs (description)."""
@@ -154,22 +156,21 @@ class SurchargeVentilateurs(BaseScenario):
         is_hot = temp is not None and temp > self.TEMP_HIGH_THRESHOLD
 
         for desc in self._get_names():
-            # Comptage sur 24h
             count_24h = self._count_in_window(desc, self.COUNT_WINDOW_HOURS)
             if count_24h == 0:
                 continue
-            self.vent_run_ratio = count_24h / float(len(self.VENTILATEURS))
+
+            # Agrégation ML : max freq parmi tous les ventilateurs
+            if self.max_freq_declench_ventilateurs is None or count_24h > self.max_freq_declench_ventilateurs:
+                self.max_freq_declench_ventilateurs = float(count_24h)
 
             severity = None
             reason = ""
 
-            # Règle urgence : 2 déclenchements en 4h
             count_4h = self._count_in_window(desc, self.URGENT_WINDOW_HOURS)
             if count_4h >= self.URGENT_COUNT:
                 severity = "CRITICAL"
                 reason = f"{count_4h} déclenchements en < {self.URGENT_WINDOW_HOURS}h"
-
-            # Sinon seuil 24h
             elif count_24h >= self.COUNT_CRITICAL_THRESHOLD:
                 severity = "CRITICAL"
                 reason = f"{count_24h} déclenchements en {self.COUNT_WINDOW_HOURS}h"
@@ -177,10 +178,14 @@ class SurchargeVentilateurs(BaseScenario):
                 severity = "WARNING"
                 reason = f"{count_24h} déclenchements en {self.COUNT_WINDOW_HOURS}h"
 
-            # MTBF : comparer 7j vs 30j
+            # MTBF
             mtbf_7d = self._compute_mtbf(desc, self.MTBF_WINDOW_DAYS)
             mtbf_30d = self._compute_mtbf(desc, 30)
             if mtbf_7d is not None and mtbf_30d is not None and mtbf_30d > 0:
+                ratio = mtbf_7d / mtbf_30d
+                # Garder le ratio le plus dégradé (le plus petit) parmi tous les ventilateurs
+                if self.mtbf_ratio_ventilateurs is None or ratio < self.mtbf_ratio_ventilateurs:
+                    self.mtbf_ratio_ventilateurs = ratio
                 decrease = (mtbf_30d - mtbf_7d) / mtbf_30d
                 if decrease >= self.MTBF_DECREASE_RATIO:
                     if severity is None:

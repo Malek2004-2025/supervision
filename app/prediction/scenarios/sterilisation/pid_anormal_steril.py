@@ -46,6 +46,9 @@ class PidAnormalSteril(BaseScenario):
         self._learned_std: Dict[str, float] = {}
         self._learning_done: Dict[str, bool] = {}
         self._last_sample_time: Optional[datetime] = None
+        # Features ML
+        self.max_zscore_pid_steril = None
+        self.baseline_pid_steril = None
 
         for zone, _, _, _ in self.ZONES:
             self._pid_history[zone] = deque(maxlen=5000)
@@ -134,6 +137,13 @@ class PidAnormalSteril(BaseScenario):
                 continue
             zscore = (pid - self._learned_mean[zone]) / self._learned_std[zone]
             self._zscore_window[zone].append(zscore)
+
+            # Agrégation ML
+            if self.max_zscore_pid_steril is None or zscore > self.max_zscore_pid_steril:
+                self.max_zscore_pid_steril = zscore
+            if self._learning_done[zone]:
+                if self.baseline_pid_steril is None or self._learned_mean[zone] > self.baseline_pid_steril:
+                    self.baseline_pid_steril = self._learned_mean[zone]
 
             if len(self._zscore_window[zone]) < 5:
                 continue

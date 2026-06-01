@@ -75,6 +75,11 @@ class DeriveThermiqueSteril(BaseScenario):
         self.steril_zone_n_slope_30min = None
         self.steril_zone_n_zscore = None
         self.steril_stabilisation_active = None
+        # Features ML agrégées
+        self.max_pente_derive_steril = None
+        self.min_temps_alarme_steril = None
+        self.max_zscore_steril = None
+        self.max_saturation_pid_steril = None
 
         for zone, _, _, _, _, _ in self.ZONES:
             self._temp_history[zone] = deque(maxlen=500)
@@ -233,6 +238,20 @@ class DeriveThermiqueSteril(BaseScenario):
             zscore = self._compute_zscore(list(self._temp_history[zone]), temp)
             self.steril_zone_n_slope_30min = slope
             self.steril_zone_n_zscore = zscore
+
+            # Agrégation ML
+            if slope is not None:
+                if self.max_pente_derive_steril is None or slope < self.max_pente_derive_steril:
+                    self.max_pente_derive_steril = slope
+            if time_to_alarm is not None:
+                if self.min_temps_alarme_steril is None or time_to_alarm < self.min_temps_alarme_steril:
+                    self.min_temps_alarme_steril = time_to_alarm
+            if zscore is not None:
+                if self.max_zscore_steril is None or zscore < self.max_zscore_steril:
+                    self.max_zscore_steril = zscore
+            if pid_avg is not None:
+                if self.max_saturation_pid_steril is None or pid_avg > self.max_saturation_pid_steril:
+                    self.max_saturation_pid_steril = pid_avg
 
             severity, reason = self._determine_severity(slope, pid_avg, time_to_alarm, zscore, over_count)
             if severity is None:
